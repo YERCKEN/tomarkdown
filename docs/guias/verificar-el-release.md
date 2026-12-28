@@ -53,8 +53,9 @@ graph LR;
     CHK --> TEST["pytest"];
     TEST --> PACK["pyinstaller"];
     PACK --> SELF["--self-check<br/>(carpeta de muestras)"];
-    SELF --> ART["Setup.exe · zip portable"];
-    ART --> REL["tag vX.Y.Z + release en GitHub"];
+    SELF --> ART["Setup.exe · zip portable<br/>+ SHA256SUMS"];
+    ART --> ATT["attestation<br/>de procedencia"];
+    ATT --> REL["tag vX.Y.Z + release en GitHub"];
 ```
 
 > [!NOTE]
@@ -120,12 +121,59 @@ Ideal: Windows 11 recién instalado.
 
 ---
 
-## 3. Anotar el resultado
+## 3. Verificar procedencia e integridad
+
+Cada release publica un archivo `SHA256SUMS` y una attestation de procedencia
+enlazada al workflow que produjo los binarios. No hace falta instalar nada extra
+para verificar el hash; para la attestation se necesita `gh` CLI.
+
+### 3.1 Verificar el hash SHA256 (PowerShell, sin instalar nada)
+
+```powershell
+# Sustituye X.Y.Z por la versión descargada
+(Get-FileHash ToMarkdown-Setup-X.Y.Z.exe -Algorithm SHA256).Hash
+```
+
+Compara la salida (en mayúsculas) con la línea correspondiente de `SHA256SUMS`:
+
+```
+<HASH>  ToMarkdown-Setup-X.Y.Z.exe
+```
+
+Ambas deben coincidir exactamente. Repite para `ToMarkdown-X.Y.Z-portable.zip`
+si descargaste el portable.
+
+### 3.2 Verificar la attestation de procedencia (gh CLI)
+
+La attestation prueba que el archivo fue producido por el workflow oficial del
+repositorio (no solo que coincide un hash).
+
+```bash
+gh attestation verify ToMarkdown-Setup-X.Y.Z.exe --repo YERCKEN/tomarkdown
+```
+
+Una salida exitosa tiene la forma:
+
+```
+Loaded digest sha256:<HASH> for file://ToMarkdown-Setup-X.Y.Z.exe
+Loaded 1 attestation from GitHub API
+✓ Verification succeeded!
+```
+
+Si el archivo fue alterado o no proviene del workflow oficial, el comando termina
+con error.
+
+---
+
+## 4. Anotar el resultado
 
 Pegar el checklist completado como comentario en el issue del release (o en
 [#4](https://github.com/YERCKEN/tomarkdown/issues/4) para la primera vuelta). Si
 algún paso no salió como dice el README, corregir el README en el mismo PR que
 arregle el problema.
+
+Incluir también el resultado de la verificación de hash y attestation de la
+sección 3: si alguna falla, no publicar el release hasta investigar la causa.
 
 ---
 
