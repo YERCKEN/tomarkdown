@@ -398,3 +398,48 @@ def test_reveal_sin_archivo_no_abre_el_explorador(tmp_path, fake_window, monkeyp
     assert api.reveal("r1") is False
     assert calls == []
     assert fake_window.events_named("save:error")
+
+
+# ------------------------------------------------------ surrogates en Markdown
+
+
+def test_save_one_con_surrogate_escribe_el_archivo(tmp_path, fake_window):
+    """save_one no falla si el Markdown contiene un surrogate suelto."""
+    target = tmp_path / "doc.md"
+    api = Api()
+    api.attach(fake_window)
+    api._entries["s1"] = {
+        "id": "s1",
+        "name": "doc.pdf",
+        "path": "/origen/doc.pdf",
+        "ext": "pdf",
+        "size_bytes": 0,
+        "status": "done",
+        "error": None,
+        "saved_to": None,
+    }
+    api._markdown["s1"] = "# Título\n\n\ud800 cuerpo"
+    fake_window.dialog_result = str(target)
+
+    result = api.save_one("s1")
+
+    assert result == str(target)
+    assert target.exists()
+    assert fake_window.events_named("save:error") == []
+
+
+def test_save_all_con_surrogate_escribe_todos_los_archivos(tmp_path, fake_window):
+    """save_all no se corta a la mitad cuando un Markdown tiene un surrogate suelto."""
+    api = Api()
+    api.attach(fake_window)
+    _done_entry(api, "id_sur", "con_surrogate.pdf")
+    _done_entry(api, "id_ok", "sin_problema.pdf")
+    api._markdown["id_sur"] = "# Roto\n\n\ud800 texto"
+    fake_window.dialog_result = str(tmp_path)
+
+    result = api.save_all(["id_sur", "id_ok"])
+
+    assert result["written"] == 2
+    assert result["failed"] == []
+    assert (tmp_path / "con_surrogate.md").exists()
+    assert (tmp_path / "sin_problema.md").exists()

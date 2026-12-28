@@ -319,7 +319,7 @@ class Api:
             return None
 
         try:
-            Path(target).write_text(markdown, encoding="utf-8")
+            Path(target).write_text(_sanitize_for_utf8(markdown), encoding="utf-8")
         except OSError:
             logger.exception("🔴 No se pudo escribir %s", target)
             self._emit("save:error", {"id": file_id, "error": "No se pudo escribir el archivo"})
@@ -375,7 +375,7 @@ class Api:
             entry = self._entries[file_id]
             target = _unique_md_path(destination, Path(entry["name"]).stem)
             try:
-                target.write_text(self._markdown[file_id], encoding="utf-8")
+                target.write_text(_sanitize_for_utf8(self._markdown[file_id]), encoding="utf-8")
             except OSError:
                 logger.exception("🔴 No se pudo escribir %s", target)
                 failed.append(entry["name"])
@@ -454,3 +454,14 @@ def _unique_md_path(folder: Path, stem: str) -> Path:
         candidate = folder / f"{stem}-{counter}.md"
         counter += 1
     return candidate
+
+
+def _sanitize_for_utf8(text: str) -> str:
+    """Reemplaza surrogates sueltos y otros caracteres no codificables en UTF-8.
+
+    markitdown puede producir strings con surrogates sueltos (p. ej. al leer
+    metadatos corruptos). `write_text(encoding="utf-8")` lanzaría
+    `UnicodeEncodeError`; esta función los sustituye por '?' para garantizar
+    que el archivo se escriba siempre.
+    """
+    return text.encode("utf-8", errors="replace").decode("utf-8")
