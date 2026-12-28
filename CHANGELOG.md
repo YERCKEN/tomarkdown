@@ -13,7 +13,7 @@ líneas pasan a una sección con número y fecha.
 
 Seguridad y robustez, a partir de la auditoría de
 [kendrick25](https://github.com/kendrick25). Qué se hizo con cada hallazgo:
-[resolución de la auditoría](docs/seguridad/auditoria-2026-12-28.md). Probada en
+[resolución de la auditoría](https://github.com/YERCKEN/tomarkdown/blob/main/docs/seguridad/auditoria-2026-12-28.md). Probada en
 Windows 11.
 
 ### Added
