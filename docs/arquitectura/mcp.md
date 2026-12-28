@@ -171,7 +171,7 @@ archivo existe. Solo el caso "sin `--allow-dir`" devuelve un mensaje explicativo
 La serialización usa siempre `ensure_ascii=True` para evitar `UnicodeEncodeError`
 al escribir en terminales o pipes con encoding restrictivo.
 
-Los surrogates sueltos en el Markdown (`\uDCxx`) se reemplazan con U+FFFD antes
+Los surrogates sueltos en el Markdown (`\uDCxx`) se reemplazan por `?` antes
 de serializar a JSON.
 
 El stdin se reconfigura con `errors="replace"`: bytes no-UTF-8 se sustituyen con
@@ -245,9 +245,10 @@ de forma independiente. En la opción B ese payload se guarda una sola vez.
 
 ```python
 # En run_stdio(), antes de cualquier lectura o escritura:
-sys.stdin.reconfigure(encoding="utf-8")
-_proto_out = sys.stdout
-_proto_out.reconfigure(encoding="utf-8", newline="\n")
+sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+proto_fd = os.dup(1)
+os.dup2(2, 1)
+_proto_out = os.fdopen(proto_fd, "w", encoding="utf-8", newline="\n")
 sys.stdout = sys.stderr
 ```
 

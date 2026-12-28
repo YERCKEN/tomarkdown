@@ -155,15 +155,13 @@ def _set_cached(resolved: Path, markdown: str, pre_stat: Any = None) -> None:
             return
 
     # Eliminar entrada existente para actualizar LRU correctamente
-    old_len = 0
     if resolved in _cache_order:
         _cache_order.remove(resolved)
-        old_len = len(_cache.get(resolved, (None, None, ""))[2])
         _cache.pop(resolved, None)
 
     # Calcular total actual y evictar hasta dejar espacio
     current_total = sum(len(e[2]) for e in _cache.values())
-    while _cache_order and current_total - old_len + len(markdown) > _CACHE_MAX_TOTAL_CHARS:
+    while _cache_order and current_total + len(markdown) > _CACHE_MAX_TOTAL_CHARS:
         oldest = _cache_order.pop(0)
         old_entry = _cache.pop(oldest, (None, None, ""))
         current_total -= len(old_entry[2])
@@ -255,7 +253,7 @@ def _validate_path(raw: str) -> Path:
 
         # Nombres de dispositivo reservados (CON, NUL, COM1 …)
         for part in p_tmp.parts:
-            stem = part.split(".")[0].upper()
+            stem = part.split(".")[0].rstrip().upper()
             if stem in _RESERVED_NAMES:
                 raise ValueError("Acceso denegado")
     else:
@@ -371,11 +369,14 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
     """Procesa un mensaje JSON-RPC y devuelve la respuesta, o None si es notificación."""
     method: str = msg.get("method", "")
     id = msg.get("id")
-    params: dict[str, Any] = msg.get("params") or {}
+    params: Any = msg.get("params") or {}
 
     # Notificaciones no tienen id y el protocolo prohíbe responderlas
     if id is None:
         return None
+
+    if not isinstance(params, dict):
+        return _error(id, -32602, "'params' debe ser un objeto")
 
     if method == "initialize":
         client_ver: str = params.get("protocolVersion", "")
@@ -414,7 +415,9 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
 
     if method == "tools/call":
         name: str = params.get("name", "")
-        args: dict = params.get("arguments") or {}
+        args: Any = params.get("arguments") or {}
+        if not isinstance(args, dict):
+            return _error(id, -32602, "'arguments' debe ser un objeto")
         return _dispatch_tool(id, name, args)
 
     return _error(id, -32601, f"Metodo desconocido: {method!r}")
@@ -508,7 +511,7 @@ def _tool_convert_file(id: Any, args: dict) -> dict[str, Any]:
     # -- Sanitizar surrogates antes de serializar a JSON ----------------------
 
     # Un documento con encoding roto puede producir surrogates (\uDCxx) en Python
-    # que romperían json.dumps. Reemplazarlos con U+FFFD (carácter de reemplazo).
+    # que romperían json.dumps. Se reemplazan por «?».
     markdown = markdown.encode("utf-8", errors="replace").decode("utf-8")
 
     # -- Paginar --------------------------------------------------------------
@@ -604,7 +607,7 @@ def run_stdio() -> None:
             continue
 
         # Lote JSON-RPC (requerido por la especificación 2025-03-26)
-        if isinstance(msg, list):
+        if isinstance(msg, list) and msg:
             responses = []
             for item in msg:
                 if not isinstance(item, dict):

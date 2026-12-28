@@ -894,3 +894,48 @@ def test_batch_all_notifications_produces_no_output(_server):
     # pero podemos probar handle_message para notificaciones individuales
     r = _server.handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"})
     assert r is None
+
+
+# ---------------------------------------------------------------------------
+# Revisión de #32
+# ---------------------------------------------------------------------------
+
+
+def test_cache_recachear_no_supera_el_limite(tmp_path, monkeypatch, _server):
+    """Reemplazar una entrada no debe descontar su tamaño dos veces."""
+    monkeypatch.setattr(_server, "_CACHE_MAX_TOTAL_CHARS", 100)
+    a, b = tmp_path / "a.txt", tmp_path / "b.txt"
+    a.write_text("a")
+    b.write_text("b")
+    _server._set_cached(a, "x" * 50)
+    _server._set_cached(b, "x" * 50)
+    _server._set_cached(a, "x" * 80)
+    assert sum(len(entry[2]) for entry in _server._cache.values()) <= 100
+
+
+@pytest.mark.parametrize("params", [[1], "texto", 5])
+def test_params_que_no_es_objeto_es_invalid_params(_server, params):
+    msg = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+    assert _server.handle_message(msg)["error"]["code"] == -32602
+
+
+def test_arguments_que_no_es_objeto_es_invalid_params(_server):
+    params = {"name": "convert_file", "arguments": ["x"]}
+    msg = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+    assert _server.handle_message(msg)["error"]["code"] == -32602
+
+
+@pytest.mark.skipif(os.name != "nt", reason="nombres reservados de Windows")
+def test_nombre_reservado_con_espacio_no_toca_el_disco(monkeypatch, _server, tmp_path):
+    from pathlib import Path
+
+    monkeypatch.setattr(_server, "_allowed_dirs", [tmp_path])
+    monkeypatch.setattr(Path, "resolve", lambda *a, **k: pytest.fail("resolve() llamado"))
+    with pytest.raises(ValueError, match="Acceso denegado"):
+        _server._validate_path("C:\\docs\\NUL .txt")
+
+
+def test_integration_lote_vacio_es_invalid_request():
+    responses = _run_server([[], {"jsonrpc": "2.0", "id": 7, "method": "ping"}])
+    assert responses[0]["error"]["code"] == -32600
+    assert responses[1]["id"] == 7
