@@ -9,6 +9,8 @@ líneas pasan a una sección con número y fecha.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
 Seguridad y robustez, a partir de la auditoría de
 [kendrick25](https://github.com/kendrick25). Qué se hizo con cada hallazgo:
 [resolución de la auditoría](docs/seguridad/auditoria-2026-12-28.md). Probada en
@@ -185,7 +187,8 @@ Primera versión publicada.
 - El binario de macOS es solo para Apple Silicon.
 - Ni el `.app` ni el `.exe` están firmados con una cuenta de desarrollador.
 
-[Unreleased]: https://github.com/YERCKEN/tomarkdown/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/YERCKEN/tomarkdown/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/YERCKEN/tomarkdown/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/YERCKEN/tomarkdown/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/YERCKEN/tomarkdown/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/YERCKEN/tomarkdown/releases/tag/v0.1.0
