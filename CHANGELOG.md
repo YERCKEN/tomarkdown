@@ -45,6 +45,7 @@ Windows 11.
   conversión, ya no deja la app en un estado incorrecto (#27).
 - Guardar ya no falla en silencio si el texto trae caracteres inválidos: se
   reemplazan por `?` (#29).
+- `scripts/bump_version.py` ya no se corta en la consola de Windows.
 - El mensaje de error largo de una fila ya no aparece cortado por el principio.
 
 ### Security

@@ -6,8 +6,11 @@ SemVer y el reemplazo de la línea.
 
 from __future__ import annotations
 
+import io
+
 import pytest
 
+from scripts import bump_version
 from scripts.bump_version import bump, parse_version, replace_version
 
 CONFIG_SNIPPET = """from __future__ import annotations
@@ -56,3 +59,17 @@ def test_replace_version_solo_toca_esa_linea():
 def test_replace_version_sin_linea_falla():
     with pytest.raises(ValueError):
         replace_version("nada que ver\n", "1.5.0")
+
+
+def test_no_falla_en_una_consola_cp1252(tmp_path, monkeypatch):
+    """La consola por defecto de Windows no puede imprimir los emojis del script."""
+    config = tmp_path / "config.py"
+    config.write_text('__version__ = "1.2.3"\n', encoding="utf-8")
+    salida = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(bump_version, "REPO", tmp_path)
+    monkeypatch.setattr(bump_version, "CONFIG", config)
+    monkeypatch.setattr(bump_version, "_git", lambda *_: "")
+    monkeypatch.setattr("sys.stdout", salida)
+
+    assert bump_version.main(["minor"]) == 0
+    assert '"1.3.0"' in config.read_text(encoding="utf-8")

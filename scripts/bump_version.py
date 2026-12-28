@@ -80,6 +80,12 @@ def _ensure_clean_tree() -> None:
 
 
 def main(argv: list[str]) -> int:
+    # La consola de Windows puede ser cp1252, donde los emojis no se pueden
+    # imprimir: se degradan a «?» en vez de cortar el script a la mitad.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+
     parser = argparse.ArgumentParser(description="Sube la version y deja commit + tag.")
     parser.add_argument("part", choices=PARTS, help="Que parte de la version subir.")
     args = parser.parse_args(argv)
