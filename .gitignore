@@ -14,6 +14,11 @@ node_modules/
 # macOS
 .DS_Store
 
+# Variables de entorno (medida preventiva; la app no usa .env)
+.env
+.env.*
+!.env.example
+
 # Se genera en el build (build.spec -> scripts/gen_licenses.py), no se versiona.
 /THIRD-PARTY-LICENSES.md
 
