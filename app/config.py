@@ -61,6 +61,12 @@ CONVERTER_IMPORTS: tuple[str, ...] = (
 )
 
 
+#: Límites de seguridad para conversión de archivos .zip.
+ZIP_MAX_MEMBERS = 1_000  # máximo de archivos (no directorios) sumados entre todos los niveles
+ZIP_MAX_UNCOMPRESSED_BYTES = 500 * 1024 * 1024  # 500 MB descomprimido (presupuesto compartido)
+ZIP_MAX_NESTING_DEPTH = 3  # niveles de anidamiento soportados (0 = sin zips dentro del zip)
+
+
 def supported_extensions() -> list[str]:
     """Devuelve las extensiones soportadas, ordenadas y sin duplicados."""
     return sorted(SUPPORTED_EXTENSIONS)

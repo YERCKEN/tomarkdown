@@ -24,8 +24,9 @@ graph TD;
 
 | Módulo | Responsabilidad |
 |---|---|
-| `app/config.py` | Nombre, versión, tamaños y extensiones. **Fuente única de verdad**: lo leen `main.py`, `api.py`, `build.spec` y `pyproject.toml`. |
-| `app/converter.py` | Único punto que conoce markitdown. Traduce excepciones a mensajes en español; también sabe interpretar el resultado de un `.zip` (`included_zip_members`) para reconciliar el estado de cada archivo interno. |
+| `app/config.py` | Nombre, versión, tamaños y extensiones. **Fuente única de verdad**: lo leen `main.py`, `api.py`, `build.spec` y `pyproject.toml`. Incluye los límites de seguridad para ZIP (`ZIP_MAX_MEMBERS`, `ZIP_MAX_UNCOMPRESSED_BYTES`, `ZIP_MAX_NESTING_DEPTH`). |
+| `app/converter.py` | Único punto que conoce markitdown. Registra `BudgetedZipConverter` en lugar del `ZipConverter` de markitdown, que sigue eligiendo el conversor de cada archivo. Traduce excepciones a mensajes en español. `included_zip_members()` interpreta el resultado de un `.zip` (`## File:`) para reconciliar el estado de cada archivo interno. |
+| `app/zip_converter.py` | Convierte archivos ZIP con límites de seguridad: presupuesto compartido de miembros y bytes entre todos los niveles, profundidad de anidamiento configurable. Rechaza sin descomprimir si el tamaño declarado ya excede el límite, y cuenta los bytes reales al leer. |
 | `app/queue_runner.py` | Hilo de conversión serial y emisión de eventos. |
 | `app/api.py` | Superficie expuesta al JavaScript. Dueña del estado de la cola. |
 | `app/settings.py` | Preferencias mínimas en disco (`settings.json`). Hoy: la última carpeta de guardado. |

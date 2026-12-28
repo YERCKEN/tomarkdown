@@ -110,12 +110,14 @@ web/ (index.html + app.js)  --pywebview.api.metodo()-->  app/api.py (clase Api)
                                           app/queue_runner.py (hilo serial)
                                                               |
                                           app/converter.py --> markitdown
+                                          (los .zip: app/zip_converter.py)
 ```
 
 | Módulo | Responsabilidad |
 |---|---|
-| `app/config.py` | **Fuente única de verdad**: nombre, `__version__`, tamaños de ventana, `SUPPORTED_EXTENSIONS`. Lo leen `main.py`, `api.py`, `build.spec` y `pyproject.toml` (hatchling). |
-| `app/converter.py` | Único punto que conoce markitdown. Instancia única de `MarkItDown`, `convert_local()` (no `convert()`), traduce excepciones a `ConversionError` con mensaje en español. `included_zip_members()` interpreta el resultado de un `.zip` (secciones `## File: <nombre>` de `ZipConverter`) para reconciliar el estado de cada archivo interno. |
+| `app/config.py` | **Fuente única de verdad**: nombre, `__version__`, tamaños de ventana, `SUPPORTED_EXTENSIONS` y límites ZIP (`ZIP_MAX_MEMBERS`, `ZIP_MAX_UNCOMPRESSED_BYTES`, `ZIP_MAX_NESTING_DEPTH`). Lo leen `main.py`, `api.py`, `build.spec` y `pyproject.toml` (hatchling). |
+| `app/converter.py` | Único punto que conoce markitdown. Instancia única de `MarkItDown`, `convert_local()` (no `convert()`), con `BudgetedZipConverter` registrado en lugar del `ZipConverter` original. Traduce excepciones a `ConversionError` con mensaje en español. `included_zip_members()` interpreta secciones `## File: <nombre>` para reconciliar el estado de cada archivo interno. |
+| `app/zip_converter.py` | Convierte ZIPs con límites de seguridad: presupuesto compartido de miembros y bytes entre todos los niveles (`_Budget`), profundidad de anidamiento configurable. Reemplaza al `ZipConverter` de markitdown con **su mismo criterio de aceptación**: docx/xlsx/pptx/epub son ZIPs por dentro, así que nunca decidir con `zipfile.is_zipfile` ni por la firma `PK`. |
 | `app/queue_runner.py` | Hilo de conversión serial y emisión de eventos al front. |
 | `app/api.py` | Superficie expuesta al JS. Dueña del estado de la cola. |
 | `app/settings.py` | Preferencias mínimas en disco (`settings.json`, dir de config del SO). Hoy solo la última carpeta de guardado. Toda lectura tolera archivo ausente/corrupto; escribir nunca rompe el guardado. |

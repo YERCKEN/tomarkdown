@@ -44,7 +44,7 @@ compartidos. Sin `__init__.py` (pytest los descubre por nombre).
 
 | Archivo | Cubre |
 |---|---|
-| `test_converter.py` | Conversión real formato por formato (texto, `ipynb`, `xlsx`, `pptx`, PDF), un PDF roto que debe dar `ConversionError`, la traducción de cada excepción de markitdown a su mensaje en español, y `included_zip_members()` (secciones `## File:` de un Markdown de ejemplo). |
+| `test_converter.py` | Conversión real formato por formato (texto, `ipynb`, `xlsx`, `pptx`, PDF), un PDF roto que debe dar `ConversionError`, la traducción de cada excepción de markitdown a su mensaje en español, `included_zip_members()` y la validación de ZIP: cantidad de archivos, tamaño descomprimido (zip bomb), profundidad de anidamiento, presupuesto compartido entre niveles, y que todos los formatos (sueltos y dentro de un `.zip`) den la misma salida que markitdown sin modificar. |
 | `test_queue_runner.py` | `QueueRunner`: procesa en orden y un archivo con error no detiene la cola; cancelar deja terminar el archivo en curso y marca el resto `cancelled`; no reprocesa lo que ya estaba `done`; reconcilia `zip_contents` tanto si el zip termina bien (algunos miembros faltan en el resultado) como si falla entero. |
 | `test_api.py` | Helpers puros (`_extension`, `_first_path`, `_all_paths`, `_unique_md_path`) y la superficie que necesita ventana: `on_native_drop` (agrega entradas, rechaza formatos, descarta duplicados, lista `zip_contents` de un zip armado con `make_zip`), `paste_files`/`clipboard_has_files` (con `app.api.clipboard` monkeypatcheado), el ciclo `pending → converting → done\|error` de `start_conversion`, y `save_all` (nombres únicos, cancelar el diálogo no escribe nada). |
 | `test_config.py` | `supported_extensions()` y `file_dialog_filter()`. |
