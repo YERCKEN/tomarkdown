@@ -11,13 +11,18 @@ alguien ajeno al proyecto pueda evaluar el estado de seguridad actual.
 ## Qué se auditó
 
 ToMarkdown es una app de escritorio nativa (una sola ventana) que convierte
-documentos a Markdown. No tiene servidor propio, no expone puertos de red ni
-genera tráfico de telemetría. La superficie de ataque es principalmente:
+documentos a Markdown. No tiene backend propio ni telemetría. pywebview sirve los
+archivos del front desde un servidor local en `127.0.0.1`, que no acepta
+conexiones de otras máquinas. La superficie de ataque es principalmente:
 
 - los archivos que el usuario arrastra o pega,
 - el código JavaScript que se ejecuta en el WebView,
 - los workflows de CI/CD de GitHub Actions,
-- las dependencias de Python (via `uv.lock`) y de npm (solo desarrollo).
+- las dependencias de Python (van en el binario) y de npm (solo desarrollo).
+
+El informe revisó el código, los workflows, el historial en busca de claves y los
+paquetes de npm. **No revisó las dependencias de Python**; eso se hizo aparte (ver
+abajo).
 
 ---
 
@@ -29,9 +34,9 @@ genera tráfico de telemetría. La superficie de ataque es principalmente:
 | Acciones sin fijar a un commit SHA | Corregido | [#19] | Todas las acciones de terceros y oficiales fijadas a SHA; Dependabot configurado para mantenerlos al día |
 | `source-map-js` vulnerable (CVE en npm) | Corregido | [#20] | Actualizado de 1.2.1 a 1.2.2; solo dev, no va en el binario ni en el instalador |
 | Falta `.env` en `.gitignore` | Corregido | [#21] | `.gitignore` amplía los patrones `.env` y `.env.*` |
-| `new Function()` en `.venv/.../api.js` (crítico) | Descartado | — | Código de pywebview dentro del entorno virtual, no del repositorio; fuera del alcance de la auditoría |
-| `innerHTML` sin sanitizar | Sin XSS encontrado | [#28] | Los datos pasan por `esc()` antes de llegar al DOM; la CSP (`script-src 'self'`) actúa como segunda línea de defensa; pruebas añadidas con nombres hostiles |
-| Comparación no constante de `signature` | Falso positivo | — | Es la firma de caché de una fila de UI (hash de campos visibles), no un secreto ni un token de autenticación |
+| `new Function()` en `.venv/.../api.js` (crítico) | Descartado | — | Código de pywebview dentro del entorno virtual, no del repositorio; `.venv/` no se versiona |
+| `innerHTML` sin sanitizar | Sin XSS encontrado | [#28] | Los datos pasan por `esc()` antes de llegar al DOM; una CSP bloquea además el JavaScript en línea y los orígenes remotos (necesita `'unsafe-eval'` porque pywebview lo usa en su puente); pruebas añadidas con nombres hostiles |
+| Comparación no constante de `signature` | Falso positivo | — | Es la firma de caché de una fila de la interfaz (sus campos visibles), no un secreto ni un token de autenticación |
 | Falta endpoint `/health` y `error.tsx` | No aplica | — | App de escritorio sin servidor propio ni Next.js |
 
 [#18]: https://github.com/YERCKEN/tomarkdown/issues/18
@@ -44,7 +49,7 @@ genera tráfico de telemetría. La superficie de ataque es principalmente:
 
 ## Dependencias de Python
 
-Antes de la auditoría había 53 avisos en 5 paquetes. Tras actualizar las
+Revisión propia, no incluida en el informe. Antes había 53 avisos en 5 paquetes. Tras actualizar las
 dependencias (#22, que incluyó subir markitdown a 0.1.10) queda un solo aviso
 activo:
 
