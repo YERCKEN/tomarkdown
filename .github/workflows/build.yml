@@ -136,7 +136,8 @@ jobs:
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          choco install innosetup --version=6.7.1 --no-progress -y
+          # El runner puede traer otra 6.x: --allow-downgrade fija esta igual.
+          choco install innosetup --version=6.7.1 --allow-downgrade --no-progress -y
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
             "/DAppVersion=$($env:VERSION)" `
             packaging\windows\installer.iss
