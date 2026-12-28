@@ -343,7 +343,11 @@ def test_xlsx_suelta_identica_sin_modificar(tmp_path):
 
 
 def test_xlsx_dentro_de_zip_identico_sin_modificar(tmp_path, make_zip):
-    """Un xlsx dentro de un .zip da la misma salida que MarkItDown sin modificar."""
+    """Un xlsx dentro de un .zip da la misma salida que MarkItDown sin modificar.
+
+    La primera línea difiere intencionalmente: ToMarkdown escribe solo el nombre
+    del archivo; markitdown original escribe la ruta local completa.
+    """
     import openpyxl
 
     wb = openpyxl.Workbook()
@@ -358,7 +362,8 @@ def test_xlsx_dentro_de_zip_identico_sin_modificar(tmp_path, make_zip):
 
     expected = _markitdown_sin_modificar().convert_local(outer).markdown
     actual = convert(str(outer))
-    assert actual == expected
+    # Saltar la primera línea: ToMarkdown escribe solo el nombre, el original escribe la ruta.
+    assert actual.split("\n", 1)[1] == expected.split("\n", 1)[1]
 
 
 def test_txt_que_empieza_por_pk_no_es_un_zip(tmp_path):
@@ -437,8 +442,50 @@ def test_todos_los_formatos_dan_lo_mismo_que_markitdown_sin_modificar(tmp_path):
     original = MarkItDown(enable_plugins=False)
     assert "Capítulo" in convert(str(muestras / "libro.epub"))
     for archivo in archivos:
-        assert convert(str(archivo)) == original.convert_local(archivo).markdown, archivo.name
+        actual = convert(str(archivo))
+        esperado = original.convert_local(archivo).markdown
+        if archivo.suffix.lower() == ".zip":
+            # La primera línea difiere intencionalmente: ToMarkdown escribe solo el
+            # nombre del archivo; markitdown original escribe la ruta local completa.
+            assert actual.split("\n", 1)[1] == esperado.split("\n", 1)[1], archivo.name
+        else:
+            assert actual == esperado, archivo.name
 
     # La primera línea lleva el nombre del zip, que ToMarkdown puede escribir distinto.
     esperado = original.convert_local(todo).markdown.split("\n", 1)[1]
     assert convert(str(todo)).split("\n", 1)[1] == esperado
+
+
+# ------------------------------------------------- encabezado no expone ruta local
+
+
+def test_zip_encabezado_muestra_solo_nombre_de_archivo(tmp_path):
+    """El encabezado del md de un .zip muestra el nombre del archivo, no la ruta local."""
+    carpeta = tmp_path / "usuario" / "documentos"
+    carpeta.mkdir(parents=True)
+    archivo = carpeta / "informe.zip"
+    with zipfile.ZipFile(archivo, "w") as zf:
+        zf.writestr("nota.txt", "contenido")
+
+    result = convert(str(archivo))
+    primera_linea = result.split("\n")[0]
+
+    assert "informe.zip" in primera_linea
+    # La ruta local no debe aparecer en el encabezado
+    assert "usuario" not in primera_linea
+    assert "documentos" not in primera_linea
+
+
+def test_zip_anidado_encabezado_muestra_solo_nombre_miembro(tmp_path):
+    """El encabezado del zip anidado usa el nombre del miembro, no su ruta interna."""
+    archivo = tmp_path / "externo.zip"
+    inner_buf = io.BytesIO()
+    with zipfile.ZipFile(inner_buf, "w") as iz:
+        iz.writestr("dato.txt", "texto")
+
+    with zipfile.ZipFile(archivo, "w") as zf:
+        zf.writestr("carpeta/interno.zip", inner_buf.getvalue())
+
+    result = convert(str(archivo))
+    # El encabezado del zip anidado debe mostrar "interno.zip", no "carpeta/interno.zip"
+    assert "Content from the zip file `interno.zip`" in result
