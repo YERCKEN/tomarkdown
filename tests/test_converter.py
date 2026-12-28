@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+import io
 import json
+import subprocess
+import sys
+import zipfile
 
 import pytest
 from markitdown import (
     FileConversionException,
+    MarkItDown,
     MissingDependencyException,
     UnsupportedFormatException,
 )
 
+from app import config as app_config
 from app import converter
 from app.converter import ConversionError, convert, included_zip_members
 
@@ -167,3 +173,272 @@ def test_included_zip_members_con_varias_secciones():
 
 def test_included_zip_members_sin_secciones():
     assert included_zip_members("Content from the zip file `vacío.zip`:\n\n") == set()
+
+
+# ------------------------------------------------------------ validación de .zip
+
+
+def test_zip_demasiados_archivos_da_error(monkeypatch, make_zip):
+    """Rechaza un zip con más archivos que ZIP_MAX_MEMBERS."""
+    monkeypatch.setattr(app_config, "ZIP_MAX_MEMBERS", 2)
+
+    z = make_zip({"a.txt": b"uno", "b.txt": b"dos", "c.txt": b"tres"})
+
+    with pytest.raises(ConversionError, match="límite"):
+        convert(str(z))
+
+
+def test_zip_tamano_excede_limite_da_error(monkeypatch, make_zip):
+    """Rechaza un zip cuyo contenido descomprimido supera ZIP_MAX_UNCOMPRESSED_BYTES."""
+    monkeypatch.setattr(app_config, "ZIP_MAX_UNCOMPRESSED_BYTES", 50)
+
+    z = make_zip({"contenido.txt": b"x" * 51})
+
+    with pytest.raises(ConversionError, match="límite"):
+        convert(str(z))
+
+
+def test_zip_bomb_rechazado(monkeypatch, make_zip):
+    """Un zip muy comprimido que se expande mucho se rechaza contando bytes reales."""
+    monkeypatch.setattr(app_config, "ZIP_MAX_UNCOMPRESSED_BYTES", 100)
+
+    # 1 KB de ceros: muy compresible; comprimido ocupa ~20 bytes
+    z = make_zip({"bomb.txt": b"\x00" * 1000})
+
+    with pytest.raises(ConversionError, match="límite"):
+        convert(str(z))
+
+
+def test_zip_anidado_valido_convierte(make_zip):
+    """Un ZIP con un nivel de anidamiento se convierte sin error."""
+    inner_buf = io.BytesIO()
+    with zipfile.ZipFile(inner_buf, "w") as iz:
+        iz.writestr("readme.txt", "Contenido del readme")
+
+    outer = make_zip({"docs/inner.zip": inner_buf.getvalue(), "main.txt": b"principal"})
+    result = convert(str(outer))
+
+    members = included_zip_members(result)
+    assert "docs/inner.zip" in members
+    assert "main.txt" in members
+    assert "readme.txt" in result  # contenido del zip anidado aparece en el Markdown
+
+
+def test_zip_profundidad_excedida_da_error(monkeypatch, make_zip):
+    """Rechaza un zip que supera ZIP_MAX_NESTING_DEPTH."""
+    monkeypatch.setattr(app_config, "ZIP_MAX_NESTING_DEPTH", 0)
+
+    inner_buf = io.BytesIO()
+    with zipfile.ZipFile(inner_buf, "w") as iz:
+        iz.writestr("archivo.txt", "contenido")
+
+    z = make_zip({"inner.zip": inner_buf.getvalue()})
+
+    with pytest.raises(ConversionError, match="anidamiento"):
+        convert(str(z))
+
+
+def test_zip_bomb_dentro_de_anidado(monkeypatch, make_zip):
+    """Una bomba ZIP dentro de un ZIP anidado se rechaza por el presupuesto compartido."""
+    monkeypatch.setattr(app_config, "ZIP_MAX_UNCOMPRESSED_BYTES", 500)
+
+    inner_buf = io.BytesIO()
+    with zipfile.ZipFile(inner_buf, "w", zipfile.ZIP_DEFLATED) as iz:
+        iz.writestr("bomb.txt", b"\x00" * 600)  # 600 B descomprimidos > límite de 500 B
+
+    outer = make_zip({"inner.zip": inner_buf.getvalue()})
+
+    with pytest.raises(ConversionError, match="límite"):
+        convert(str(outer))
+
+
+def test_zip_membro_con_extension_falsa_detectado_como_zip(monkeypatch, make_zip):
+    """Un miembro ZIP con extensión falsa dentro de otro ZIP se detecta como anidado."""
+    monkeypatch.setattr(app_config, "ZIP_MAX_NESTING_DEPTH", 0)
+
+    inner_buf = io.BytesIO()
+    with zipfile.ZipFile(inner_buf, "w") as iz:
+        iz.writestr("x.txt", "data")
+
+    # Miembro nombrado .bin que ES un ZIP
+    outer = make_zip({"disfrazado.bin": inner_buf.getvalue()})
+
+    with pytest.raises(ConversionError, match="anidamiento"):
+        convert(str(outer))
+
+
+def test_presupuesto_compartido_entre_niveles(monkeypatch, make_zip):
+    """El presupuesto de miembros se comparte entre el ZIP raíz y los anidados."""
+    monkeypatch.setattr(app_config, "ZIP_MAX_MEMBERS", 4)
+
+    # ZIP interno con 3 archivos
+    inner_buf = io.BytesIO()
+    with zipfile.ZipFile(inner_buf, "w") as iz:
+        iz.writestr("x.txt", "a")
+        iz.writestr("y.txt", "b")
+        iz.writestr("z.txt", "c")
+
+    # ZIP externo con inner.zip + 2 archivos = 3 miembros
+    # Presupuesto 4: 3 del externo → quedan 1; 3 del interno → 1-3 = -2 → error
+    outer = make_zip({"inner.zip": inner_buf.getvalue(), "a.txt": b"a", "b.txt": b"b"})
+
+    with pytest.raises(ConversionError, match="límite"):
+        convert(str(outer))
+
+
+# -------------------------------------------------------- integridad de la API de markitdown
+
+
+def test_markitdown_zip_api_es_accesible():
+    """Verifica las APIs internas de markitdown que usa _engine().
+
+    Si falla, BudgetedZipConverter no reemplazará al ZipConverter original
+    y los límites de tamaño dejarán de aplicarse en silencio.
+    """
+    from markitdown import MarkItDown
+    from markitdown._markitdown import PRIORITY_GENERIC_FILE_FORMAT
+    from markitdown.converters._zip_converter import ZipConverter
+
+    md = MarkItDown(enable_plugins=False)
+
+    assert isinstance(md._converters, list), (
+        "MarkItDown._converters debe ser una lista; "
+        "si esto falla, _engine() no puede reemplazar ZipConverter"
+    )
+    assert any(isinstance(r.converter, ZipConverter) for r in md._converters), (
+        "ZipConverter debe estar registrado en _converters; "
+        "si esto falla, _engine() no puede reemplazarlo"
+    )
+    assert isinstance(PRIORITY_GENERIC_FILE_FORMAT, (int, float)), (
+        "PRIORITY_GENERIC_FILE_FORMAT debe ser numérico"
+    )
+
+
+# ------------------------------------- paridad con MarkItDown sin modificar
+
+
+def _markitdown_sin_modificar():
+    """MarkItDown sin el BudgetedZipConverter: referencia para comparar salida."""
+    from markitdown import MarkItDown
+
+    return MarkItDown(enable_plugins=False)
+
+
+def test_xlsx_suelta_identica_sin_modificar(tmp_path):
+    """Un xlsx suelta da la misma salida que MarkItDown(enable_plugins=False) sin modificar."""
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Datos"
+    ws.append(["Producto", "Precio"])
+    ws.append(["Lápiz", 1.5])
+    ws.append(["Cuaderno", 3.0])
+    path = tmp_path / "hoja.xlsx"
+    wb.save(path)
+
+    expected = _markitdown_sin_modificar().convert_local(path).markdown
+    actual = convert(str(path))
+    assert actual == expected
+
+
+def test_xlsx_dentro_de_zip_identico_sin_modificar(tmp_path, make_zip):
+    """Un xlsx dentro de un .zip da la misma salida que MarkItDown sin modificar."""
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["Col1", "Col2"])
+    ws.append(["a", 1])
+    xlsx_buf = __import__("io").BytesIO()
+    wb.save(xlsx_buf)
+    xlsx_bytes = xlsx_buf.getvalue()
+
+    outer = make_zip({"informe.xlsx": xlsx_bytes, "notas.txt": b"texto plano"})
+
+    expected = _markitdown_sin_modificar().convert_local(outer).markdown
+    actual = convert(str(outer))
+    assert actual == expected
+
+
+def test_txt_que_empieza_por_pk_no_es_un_zip(tmp_path):
+    archivo = tmp_path / "claves.txt"
+    archivo.write_text("PKI: infraestructura de clave pública\n", encoding="utf-8")
+    assert "infraestructura" in convert(str(archivo))
+
+
+def test_zip_danado_dentro_de_un_zip_no_tumba_el_resto(tmp_path):
+    archivo = tmp_path / "mixto.zip"
+    with zipfile.ZipFile(archivo, "w") as z:
+        z.writestr("roto.zip", b"PK\x03\x04 esto no es un zip")
+        z.writestr("nota.txt", "contenido sano")
+    assert "contenido sano" in convert(str(archivo))
+
+
+def test_zip_se_rechaza_por_tamano_declarado_sin_descomprimir(tmp_path, monkeypatch):
+    archivo = tmp_path / "bomba.zip"
+    with zipfile.ZipFile(archivo, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("ceros.txt", b"0" * 5000)
+    monkeypatch.setattr("app.config.ZIP_MAX_UNCOMPRESSED_BYTES", 1000)
+    monkeypatch.setattr(
+        "app.zip_converter._read_member", lambda *_: pytest.fail("no debe descomprimir")
+    )
+    with pytest.raises(ConversionError, match="supera el límite"):
+        convert(str(archivo))
+
+
+def test_docx_danado_no_se_convierte_como_zip(tmp_path):
+    archivo = tmp_path / "danado.docx"
+    archivo.write_bytes(b"PK\x03\x04" + bytes(range(256)) * 8)
+    with pytest.raises(ConversionError, match="dañado o protegido"):
+        convert(str(archivo))
+
+
+def test_zip_renombrado_a_txt_no_se_descomprime(tmp_path, make_zip, monkeypatch):
+    """Igual que en markitdown: manda la extensión y se lee como texto. Nunca se expande."""
+    archivo = tmp_path / "disfrazado.txt"
+    archivo.write_bytes(make_zip({"a.txt": b"0" * 5000}).read_bytes())
+    monkeypatch.setattr("app.config.ZIP_MAX_UNCOMPRESSED_BYTES", 1000)
+    try:
+        assert "0" * 5000 not in convert(str(archivo))
+    except ConversionError:
+        pass  # rechazarlo también vale
+
+
+def test_todos_los_formatos_dan_lo_mismo_que_markitdown_sin_modificar(tmp_path):
+    """Office y EPUB son ZIPs por dentro: ninguno debe caer en nuestro conversor de ZIP."""
+    muestras = tmp_path / "muestras"
+    subprocess.run(
+        [sys.executable, "scripts/gen_selfcheck_samples.py", str(muestras)],
+        check=True,
+        capture_output=True,
+    )
+    with zipfile.ZipFile(muestras / "libro.epub", "w") as z:
+        z.writestr("mimetype", "application/epub+zip")
+        z.writestr(
+            "META-INF/container.xml",
+            '<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>',
+        )
+        z.writestr(
+            "c.opf",
+            '<package><metadata/><manifest><item id="a" href="a.xhtml" '
+            'media-type="application/xhtml+xml"/></manifest>'
+            '<spine><itemref idref="a"/></spine></package>',
+        )
+        z.writestr("a.xhtml", "<html><body><h1>Capítulo</h1><p>Texto</p></body></html>")
+    archivos = sorted(muestras.iterdir())
+    assert {"docx", "xlsx", "pptx", "epub"} <= {a.suffix[1:] for a in archivos}
+
+    todo = tmp_path / "todo.zip"
+    with zipfile.ZipFile(todo, "w") as z:
+        for archivo in archivos:
+            z.write(archivo, archivo.name)
+
+    original = MarkItDown(enable_plugins=False)
+    assert "Capítulo" in convert(str(muestras / "libro.epub"))
+    for archivo in archivos:
+        assert convert(str(archivo)) == original.convert_local(archivo).markdown, archivo.name
+
+    # La primera línea lleva el nombre del zip, que ToMarkdown puede escribir distinto.
+    esperado = original.convert_local(todo).markdown.split("\n", 1)[1]
+    assert convert(str(todo)).split("\n", 1)[1] == esperado
