@@ -82,7 +82,12 @@ class QueueRunner:
             self._thread = threading.Thread(
                 target=self._run, args=(pending,), name="tomarkdown-queue", daemon=True
             )
-            self._thread.start()
+            try:
+                self._thread.start()
+            except RuntimeError:
+                # El SO no dio un hilo: sin esto la cola quedaría «en curso» para siempre.
+                self._queue_active.clear()
+                raise
 
     def join(self, timeout: float | None = None) -> None:
         """Espera a que termine la cola en curso. No hace nada si no hay ninguna."""
