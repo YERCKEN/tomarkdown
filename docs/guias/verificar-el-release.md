@@ -41,7 +41,7 @@ Después, en el mismo commit:
    gh workflow run build.yml --ref develop     # o la rama release/*
    ```
 
-   Empaqueta las dos plataformas y corre `--self-check`, sin publicar. Bajar los
+   Empaqueta Windows y corre `--self-check`, sin publicar. Bajar los
    artefactos y probar la instalación en una máquina limpia (sección 2).
 3. Abrir un **PR de `develop` a `main`** y mergearlo.
 
@@ -53,7 +53,7 @@ graph LR;
     CHK --> TEST["pytest"];
     TEST --> PACK["pyinstaller"];
     PACK --> SELF["--self-check<br/>(carpeta de muestras)"];
-    SELF --> ART["dmg · Setup.exe · zip portable"];
+    SELF --> ART["Setup.exe · zip portable"];
     ART --> REL["tag vX.Y.Z + release en GitHub"];
 ```
 
@@ -74,7 +74,11 @@ mano, una vez por release, en una máquina (o VM) **sin** Python ni el repo.
 Copiá el bloque de la plataforma a un comentario del issue del release y marcá
 cada casilla.
 
-### macOS
+### macOS (en pausa)
+
+> [!NOTE]
+> Desde v0.4.0 no se publica ni se prueba macOS: queda en v0.3.0. Este checklist
+> se conserva para cuando se retome.
 
 Ideal: un Mac (o VM) con **macOS 11**, que es el mínimo declarado
 (`LSMinimumSystemVersion`).

@@ -99,7 +99,7 @@ def test_extension_ignora_mayusculas():
 ```bash
 uv run python -m app.main --self-check
 # o, sobre un bundle ya construido:
-./dist/ToMarkdown.app/Contents/MacOS/ToMarkdown --self-check [archivo | carpeta ...]
+./dist/ToMarkdown.exe --self-check [archivo | carpeta ...]
 ```
 
 Sin abrir la ventana, hace dos cosas:
@@ -113,7 +113,7 @@ Sin abrir la ventana, hace dos cosas:
    que tenga dentro.
 
 Su valor está en el **binario empaquetado**: todo esto funciona siempre en
-desarrollo y es lo que se rompe en un `.app` mal armado.
+desarrollo y es lo que se rompe en un bundle mal armado.
 `scripts/gen_selfcheck_samples.py <carpeta>` arma una muestra mínima de cada
 formato pesado (`pdf`, `docx`, `xlsx`, `xls`, `pptx`, …); CI genera esa carpeta
 y corre `--self-check` del binario contra ella.
@@ -129,13 +129,16 @@ echo $LASTEXITCODE   # PowerShell
 
 ## En CI
 
+> [!NOTE]
+> Las pruebas corren **solo en Windows** desde v0.4.0. El código sigue siendo
+> multiplataforma, pero macOS no se verifica (queda en v0.3.0).
+
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) corre `uv run pytest`
 en cada push a `develop`/`main` y en cada pull request: un test roto queda en
 rojo antes de mergear.
 
 [`.github/workflows/build.yml`](../../.github/workflows/build.yml) corre al
-mergear a `main` (y a mano con `workflow_dispatch`), en cada runner de la matriz
-(`macos-latest`, `windows-latest`):
+mergear a `main` (y a mano con `workflow_dispatch`), en `windows-latest`:
 
 1. `uv run pytest` — antes de empaquetar.
 2. `pyinstaller --noconfirm build.spec`.
