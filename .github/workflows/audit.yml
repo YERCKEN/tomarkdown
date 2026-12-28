@@ -28,7 +28,7 @@ jobs:
           enable-cache: true
 
       - name: Instalar dependencias
-        run: uv sync --extra dev
+        run: uv sync --locked --extra dev
 
       # Audita el entorno resuelto por uv.lock.
       # CVE-2026-137940: desbordamiento en ImageMath (INT32_MIN / -1) en Pillow

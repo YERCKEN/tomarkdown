@@ -75,7 +75,7 @@ jobs:
       # web/dist/output.css y las fuentes van versionados, así que el build no
       # necesita Node en ningún momento.
       - name: Instalar dependencias
-        run: uv sync --extra dev
+        run: uv sync --locked --extra dev
 
       - name: Pruebas
         run: uv run pytest
@@ -91,15 +91,21 @@ jobs:
       # código de salida.
       - name: Generar muestras de todos los formatos
         shell: bash
-        run: uv run python scripts/gen_selfcheck_samples.py "${{ runner.temp }}/samples"
+        env:
+          SAMPLES_DIR: ${{ runner.temp }}/samples
+        run: uv run python scripts/gen_selfcheck_samples.py "$SAMPLES_DIR"
 
       - name: Verificar el empaquetado (macOS)
         if: runner.os == 'macOS'
-        run: ./dist/ToMarkdown.app/Contents/MacOS/ToMarkdown --self-check "${{ runner.temp }}/samples"
+        env:
+          SAMPLES_DIR: ${{ runner.temp }}/samples
+        run: ./dist/ToMarkdown.app/Contents/MacOS/ToMarkdown --self-check "$SAMPLES_DIR"
 
       - name: Verificar el empaquetado (Windows)
         if: runner.os == 'Windows'
-        run: ./dist/ToMarkdown.exe --self-check "${{ runner.temp }}/samples"
+        env:
+          SAMPLES_DIR: ${{ runner.temp }}/samples
+        run: ./dist/ToMarkdown.exe --self-check "$env:SAMPLES_DIR"
 
       # macOS: un .dmg con alias a /Applications es lo que se espera para
       # instalar; el .app suelto dentro de un zip se descarta. Se arma con
@@ -107,8 +113,10 @@ jobs:
       # AppleScript sobre Finder, que en un runner headless se cuelga.
       - name: Empaquetar .dmg (macOS)
         if: runner.os == 'macOS'
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
-          dmg="ToMarkdown-${{ needs.check.outputs.version }}.dmg"
+          dmg="ToMarkdown-${VERSION}.dmg"
           staging="$(mktemp -d)"
           cp -R dist/ToMarkdown.app "$staging/"
           ln -s /Applications "$staging/Applications"
@@ -118,19 +126,37 @@ jobs:
       # de Inno Setup (Program Files, menú inicio, desinstalador).
       - name: Comprimir portable (Windows)
         if: runner.os == 'Windows'
-        run: Compress-Archive -Path dist/ToMarkdown.exe -DestinationPath ToMarkdown-${{ needs.check.outputs.version }}-portable.zip
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: Compress-Archive -Path dist/ToMarkdown.exe -DestinationPath "ToMarkdown-$($env:VERSION)-portable.zip"
 
       - name: Instalador (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
-          choco install innosetup --no-progress -y
+          choco install innosetup --version=6.7.1 --no-progress -y
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
-            "/DAppVersion=${{ needs.check.outputs.version }}" `
+            "/DAppVersion=$($env:VERSION)" `
             packaging\windows\installer.iss
           # A la raíz del workspace: así el artefacto no anida un dir dist/ y
           # todos los assets del release quedan planos.
           Move-Item dist\ToMarkdown-Setup-*.exe .
+
+      # SHA256 de cada archivo del release. Usa Get-FileHash para que la
+      # verificación no requiera herramientas externas en Windows. Se expande
+      # automáticamente si hay más ejecutables (tanda 2: servidor MCP).
+      - name: Calcular SHA256SUMS (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem "ToMarkdown-*.zip", "ToMarkdown-Setup-*.exe" -ErrorAction Stop
+          $lines = $files | ForEach-Object {
+            $hash = (Get-FileHash $_ -Algorithm SHA256).Hash
+            "$hash  $($_.Name)"
+          }
+          [IO.File]::WriteAllLines("SHA256SUMS", $lines)
 
       - name: Publicar artefacto (macOS)
         if: runner.os == 'macOS'
@@ -148,6 +174,7 @@ jobs:
           path: |
             ToMarkdown-*-portable.zip
             ToMarkdown-Setup-*.exe
+            SHA256SUMS
           if-no-files-found: error
 
   release:
@@ -157,6 +184,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write    # OIDC para la attestation
+      attestations: write # guardar la attestation en GitHub
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -189,6 +218,13 @@ jobs:
           fi
 
           echo "--- notas ---"; cat release-notes.md
+
+      # Attestation de procedencia: vincula los binarios al workflow y al commit
+      # que los produjo. Verificable con: gh attestation verify <archivo> --repo YERCKEN/tomarkdown
+      - name: Attestation de procedencia
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: artifacts/ToMarkdown-*
 
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:

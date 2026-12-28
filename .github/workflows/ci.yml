@@ -27,7 +27,7 @@ jobs:
       # web/dist/output.css y las fuentes van versionados: el build no necesita
       # Node y los tests tampoco.
       - name: Instalar dependencias
-        run: uv sync --extra dev
+        run: uv sync --locked --extra dev
 
       - name: Lint
         run: uv run ruff check --output-format=github .
