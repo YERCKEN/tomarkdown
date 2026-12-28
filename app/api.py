@@ -98,7 +98,7 @@ class Api:
         self._markdown: dict[str, str] = {}
         self._known_paths: set[str] = set()
         self._lock = threading.Lock()
-        self._runner = QueueRunner(self._entries, self._markdown, self._emit)
+        self._runner = QueueRunner(self._entries, self._markdown, self._emit, self._lock)
 
     # ------------------------------------------------------------------ interno
 
@@ -272,6 +272,10 @@ class Api:
 
     def clear(self) -> list[str]:
         """Vacía la cola. Cancela primero si hay una conversión en curso.
+
+        El runner descarta el resultado del archivo en curso si su entrada ya no
+        está en el store cuando termina: la escritura al Markdown y la emisión de
+        eventos se hacen bajo el mismo lock que usa clear() para limpiar.
 
         :returns: Lista vacía, para que el front reinicie su estado.
         """

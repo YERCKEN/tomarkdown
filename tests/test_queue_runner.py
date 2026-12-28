@@ -119,6 +119,103 @@ def test_reconcilia_zip_contents_con_exito(run_queue):
     assert contents == {"notas.txt": "done", "foto.png": "unsupported", "roto.pdf": "error"}
 
 
+def test_error_inesperado_en_run_baja_el_flag(monkeypatch):
+    """Un RuntimeError no atrapado en _run() deja is_running en False al terminar el hilo."""
+    from app.queue_runner import QueueRunner
+
+    entries = {
+        "id-0": {
+            "id": "id-0",
+            "name": "a.pdf",
+            "path": "/tmp/a.pdf",
+            "ext": "pdf",
+            "size_bytes": 100,
+            "status": "pending",
+            "error": None,
+            "saved_to": None,
+        }
+    }
+    markdown: dict = {}
+
+    # RuntimeError no es ConversionError: se escapa del try/except de _run()
+    def boom(_path: str) -> str:
+        raise RuntimeError("bug inesperado")
+
+    monkeypatch.setattr("app.queue_runner.convert", boom)
+
+    runner = QueueRunner(entries, markdown, lambda *_: None)
+    runner.start(["id-0"])
+    runner.join(timeout=10)
+
+    assert not runner.is_running
+
+
+def test_reintentar_zip_fallido_resetea_zip_contents(run_queue):
+    """Al reintentar un zip que falló, sus miembros internos vuelven a pending."""
+    entries = _zip_entry(
+        [
+            {"path": "notas.txt", "status": "pending"},
+            {"path": "foto.png", "status": "unsupported"},
+        ]
+    )
+
+    intentos = [0]
+
+    def fake_convert(_path: str) -> str:
+        intentos[0] += 1
+        if intentos[0] == 1:
+            raise ConversionError("fallo temporal")
+        return "## File: notas.txt\n\ncontenido\n"
+
+    # Primera conversión: falla → zip_contents pasan a error
+    run_queue(entries, fake_convert)
+    assert entries["id-0"]["status"] == "error"
+    contents_tras_error = {m["path"]: m["status"] for m in entries["id-0"]["zip_contents"]}
+    assert contents_tras_error == {"notas.txt": "error", "foto.png": "unsupported"}
+
+    # Preparar reintento: volver entry a pending (como haría la API al reintentar)
+    entries["id-0"]["status"] = "pending"
+
+    # Segunda conversión: el runner tiene que resetear zip_contents a pending antes de reconciliar
+    run_queue(entries, fake_convert)
+
+    contents_tras_exito = {m["path"]: m["status"] for m in entries["id-0"]["zip_contents"]}
+    assert contents_tras_exito == {"notas.txt": "done", "foto.png": "unsupported"}
+
+
+def test_is_running_es_false_al_emitir_queue_done(monkeypatch):
+    """is_running debe ser False cuando queue:done se emite para permitir reinicio inmediato."""
+    from app.queue_runner import QueueRunner
+
+    entries = {
+        "id-0": {
+            "id": "id-0",
+            "name": "a.pdf",
+            "path": "/tmp/a.pdf",
+            "ext": "pdf",
+            "size_bytes": 100,
+            "status": "pending",
+            "error": None,
+            "saved_to": None,
+        }
+    }
+    markdown: dict = {}
+    is_running_on_done: list = [None]
+    runner_ref: list = [None]
+
+    def emit(name: str, payload: dict) -> None:
+        if name == "queue:done":
+            is_running_on_done[0] = runner_ref[0].is_running
+
+    monkeypatch.setattr("app.queue_runner.convert", lambda _: "# ok\n")
+    runner = QueueRunner(entries, markdown, emit)
+    runner_ref[0] = runner
+    runner.start(["id-0"])
+    runner.join(timeout=10)
+
+    assert is_running_on_done[0] is False, "is_running debería ser False cuando queue:done se emite"
+
+
 def test_reconcilia_zip_contents_si_falla_el_zip_entero(run_queue):
     entries = _zip_entry(
         [

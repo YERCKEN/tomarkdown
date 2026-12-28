@@ -6,6 +6,8 @@ ciclo de la cola, `save_all`) usa la fixture `fake_window` de `conftest.py`.
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 
 from app import config
@@ -220,6 +222,47 @@ def test_clipboard_has_files_delega_en_el_modulo_clipboard(monkeypatch):
     monkeypatch.setattr("app.api.clipboard.has_files_in_clipboard", lambda: True)
 
     assert Api().clipboard_has_files() is True
+
+
+# ------------------------------------------------------------------- clear
+
+
+def test_clear_durante_conversion_descarta_resultado_y_permite_reagregar(
+    tmp_path, fake_window, monkeypatch
+):
+    """clear() durante una conversión cancela, vacía el store y descarta el resultado pendiente."""
+    archivo = tmp_path / "a.pdf"
+    archivo.write_bytes(b"%PDF-1.4\n")
+    api = Api()
+    api.attach(fake_window)
+    api.on_native_drop(_drop_event([str(archivo)]))
+    (file_id,) = api._entries
+
+    converting = threading.Event()
+    allow_finish = threading.Event()
+
+    def slow_convert(_path: str) -> str:
+        converting.set()
+        allow_finish.wait(timeout=10)
+        return "# convertido\n"
+
+    monkeypatch.setattr("app.queue_runner.convert", slow_convert)
+    api.start_conversion([file_id])
+    converting.wait(timeout=10)
+
+    result = api.clear()
+    allow_finish.set()
+    api._runner.join(timeout=10)
+
+    # clear() vacía el store; el resultado del archivo en curso se descarta
+    assert result == []
+    assert api._entries == {}
+    assert api._markdown == {}
+
+    # Se puede volver a agregar el mismo archivo (no sigue en _known_paths)
+    accepted = api.add_paths([str(archivo)])
+    assert len(accepted) == 1
+    assert accepted[0]["name"] == "a.pdf"
 
 
 # ---------------------------------------------------- start_conversion (ciclo)
