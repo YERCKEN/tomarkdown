@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 import zipfile
+import zlib
 
 import pytest
 from markitdown import (
@@ -408,6 +409,94 @@ def test_zip_renombrado_a_txt_no_se_descomprime(tmp_path, make_zip, monkeypatch)
         assert "0" * 5000 not in convert(str(archivo))
     except ConversionError:
         pass  # rechazarlo también vale
+
+
+# ---------------------------------------------- aislamiento de miembros ilegibles
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        pytest.param(zlib.error("CRC check failed"), id="zlib_error"),
+        pytest.param(EOFError("unexpected end of data"), id="eoferror"),
+        pytest.param(NotImplementedError("compression method not supported"), id="notimplemented"),
+        pytest.param(zipfile.BadZipFile("bad local file header"), id="badzipfile"),
+    ],
+)
+def test_zip_miembro_ilegible_no_tumba_el_zip(monkeypatch, make_zip, exc):
+    """Un miembro ilegible se omite sin tumbar el zip; el sano queda en el markdown."""
+    # Zip creado antes del monkeypatch; writestr llama a open(mode='w')
+    z = make_zip({"sano.txt": b"hello world", "corrupto.txt": b"bad data"})
+
+    original_open = zipfile.ZipFile.open
+
+    def _falla_en_corrupto(self, name_or_info, *args, **kwargs):
+        nombre = (
+            name_or_info.filename
+            if isinstance(name_or_info, zipfile.ZipInfo)
+            else str(name_or_info)
+        )
+        if nombre == "corrupto.txt":
+            raise exc
+        return original_open(self, name_or_info, *args, **kwargs)
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", _falla_en_corrupto)
+
+    result = convert(str(z))
+    members = included_zip_members(result)
+    assert "sano.txt" in members
+    assert "corrupto.txt" not in members
+
+
+def test_zip_sin_ningún_miembro_convertible_lanza_error(monkeypatch, make_zip):
+    """Un ZIP donde ningún miembro se puede leer lanza ConversionError con mensaje claro."""
+    z = make_zip({"a.txt": b"uno", "b.txt": b"dos"})
+
+    def _falla_siempre(self, name_or_info, *args, **kwargs):  # noqa: ARG001
+        raise zlib.error("simulated read error")
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", _falla_siempre)
+
+    with pytest.raises(ConversionError, match="ningún archivo"):
+        convert(str(z))
+
+
+def test_zip_vacío_lanza_error(tmp_path):
+    """Un ZIP vacío (sin archivos) lanza ConversionError con mensaje claro."""
+    archivo = tmp_path / "vacío.zip"
+    with zipfile.ZipFile(archivo, "w"):
+        pass  # sin miembros
+
+    with pytest.raises(ConversionError, match="ningún archivo"):
+        convert(str(archivo))
+
+
+def test_zip_anidado_vacío_lanza_error_si_no_hay_otros_miembros(make_zip):
+    """Un ZIP cuyo único miembro es un ZIP anidado vacío lanza ConversionError."""
+    inner_buf = io.BytesIO()
+    with zipfile.ZipFile(inner_buf, "w"):
+        pass  # zip interno vacío
+
+    outer = make_zip({"inner.zip": inner_buf.getvalue()})
+
+    with pytest.raises(ConversionError, match="ningún archivo"):
+        convert(str(outer))
+
+
+def test_zip_anidado_sin_convertibles_no_tumba_externo_con_otros_miembros(make_zip):
+    """Un ZIP anidado sin nada convertible se excluye; el miembro sano del externo queda."""
+    inner_buf = io.BytesIO()
+    with zipfile.ZipFile(inner_buf, "w"):
+        pass  # zip interno vacío
+
+    outer = make_zip({"inner.zip": inner_buf.getvalue(), "externo.txt": b"contenido externo"})
+    result = convert(str(outer))
+    members = included_zip_members(result)
+    assert "externo.txt" in members
+    assert "inner.zip" not in members  # el anidado falló, no queda entre los convertidos
+
+
+# ----------------------------------------------------------------
 
 
 def test_todos_los_formatos_dan_lo_mismo_que_markitdown_sin_modificar(tmp_path):
