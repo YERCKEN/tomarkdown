@@ -104,23 +104,18 @@ analysis = Analysis(  # noqa: F821
 pyz = PYZ(analysis.pure)  # noqa: F821
 
 # ---------------------------------------------------------------------------
-# MCP server analysis (spike: solo list_supported_formats, sin markitdown)
-#
-# En #32 se agregarán:
-#   binaries=binaries                    (onnxruntime)
-#   datas += collect_data_files("magika")
-#   hiddenimports=[*CONVERTER_IMPORTS, "magika", "onnxruntime"]
-# porque el tool convert necesitará el engine completo.
+# MCP server analysis (#32: convert_file requiere markitdown + magika + onnxruntime)
 # ---------------------------------------------------------------------------
 
 mcp_datas = [(str(_licenses), ".")]
+mcp_datas += collect_data_files("magika")
 
 mcp_analysis = Analysis(  # noqa: F821
     [str(ROOT / "app" / "mcp_main.py")],
     pathex=[str(ROOT)],
-    binaries=[],
+    binaries=binaries,
     datas=mcp_datas,
-    hiddenimports=[],
+    hiddenimports=[*CONVERTER_IMPORTS, "magika", "onnxruntime"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
