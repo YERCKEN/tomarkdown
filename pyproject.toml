@@ -21,6 +21,7 @@ dev = [
     # Solo para generar la muestra .xls de --self-check (scripts/gen_selfcheck_samples.py).
     # markitdown lee .xls con xlrd; xlwt es lo unico que lo escribe.
     "xlwt>=1.3",
+    "pip-audit>=2.10",
 ]
 
 [project.scripts]

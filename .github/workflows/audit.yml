@@ -1,0 +1,42 @@
+name: Auditoría de dependencias
+
+# Corre en cada push/PR (igual que ci.yml) para detectar CVEs introducidos en un
+# cambio, y también semanalmente para detectar avisos nuevos sin commits.
+# Es un workflow separado de ci.yml para que un aviso nuevo no bloquee merges
+# cuyo check obligatorio es el job `pytest` de ci.yml.
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  schedule:
+    # Lunes 06:00 UTC
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: pip-audit
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+
+      - name: Instalar dependencias
+        run: uv sync --extra dev
+
+      # Audita el entorno resuelto por uv.lock.
+      # CVE-2026-137940: desbordamiento en ImageMath (INT32_MIN / -1) en Pillow
+      # 13.0.0. Sin versión corregida publicada. ToMarkdown no llama a ImageMath
+      # directamente: markitdown usa Pillow solo para extracción de imágenes de
+      # documentos. Se suprime hasta que haya versión con parche.
+      - name: Auditoría
+        run: >
+          uv run pip-audit
+          --skip-editable
+          --ignore-vuln CVE-2026-137940
