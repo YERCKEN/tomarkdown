@@ -27,6 +27,7 @@ la cola convertirse uno por uno y guardas los `.md` donde quieras.
 - [Decisiones técnicas](#decisiones-técnicas)
 - [Fuera de alcance](#fuera-de-alcance)
 - [Changelog](#changelog)
+- [Seguridad](SECURITY.md)
 
 Documentación técnica más a fondo en [`docs/`](docs/index.md): la
 [arquitectura](docs/arquitectura/overview.md) y el
@@ -49,6 +50,10 @@ Documentación técnica más a fondo en [`docs/`](docs/index.md): la
 La lista viva vive en `SUPPORTED_EXTENSIONS`, dentro de
 [`app/config.py`](app/config.py). El front la pide al arrancar, así que agregar
 un formato es tocar un solo diccionario.
+
+Un `.zip` termina en un único `.md`. Admite hasta 1.000 archivos, 500 MB
+descomprimidos y 3 niveles de zips anidados; un archivo interno cifrado o dañado
+se marca con error y el resto se convierte igual.
 
 ---
 
@@ -241,6 +246,7 @@ El detalle —fixtures, cómo correr un solo caso, cómo agregar un test— est�
 app/
 ├── config.py        # nombre, versión, tamaños, extensiones. Fuente única.
 ├── converter.py     # envoltorio de markitdown y traducción de errores
+├── zip_converter.py # .zip con límites y fallos aislados por archivo
 ├── queue_runner.py  # hilo serial y emisión de eventos
 ├── api.py           # superficie expuesta al JavaScript
 └── main.py          # ventana, arranque y --self-check

@@ -170,6 +170,8 @@ class BudgetedZipConverter(DocumentConverter):
         name_hint = os.path.basename(raw_hint) or raw_hint
         md_content = f"Content from the zip file `{name_hint}`:\n\n"
 
+        included = 0
+
         try:
             zf_obj = zipfile.ZipFile(file_stream)
         except zipfile.BadZipFile:
@@ -229,10 +231,11 @@ class BudgetedZipConverter(DocumentConverter):
                     continue
 
                 if result is not None:
+                    included += 1
                     md_content += f"## File: {member.filename}\n\n"
                     md_content += result.markdown + "\n\n"
 
-        if "## File:" not in md_content:
+        if not included:
             err = ConversionError("No se pudo convertir ningún archivo del ZIP")
             if is_top_level:
                 # Solo almacenar si es el ZIP raíz: así llega al usuario con el mensaje
