@@ -527,7 +527,8 @@
   }
 
   .status-chip--error {
-    @apply text-danger;
+    /* Único chip con texto largo: se encoge y corta con «…» por el final. */
+    @apply min-w-0 shrink text-danger;
     background-color: color-mix(in srgb, var(--color-danger) 14%, transparent);
   }
 

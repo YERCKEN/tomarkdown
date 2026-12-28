@@ -194,8 +194,8 @@ function statusMarkup(file) {
       })}`;
 
     case 'error':
-      return `<span class="status-chip status-chip--error truncate" title="${esc(file.error)}"
-        >${ICON_ERR}${esc(file.error)}</span>`;
+      return `<span class="status-chip status-chip--error" title="${esc(file.error)}"
+        >${ICON_ERR}<span class="truncate">${esc(file.error)}</span></span>`;
 
     case 'cancelled':
       return `<span class="status-chip status-chip--pending">cancelado</span>`;

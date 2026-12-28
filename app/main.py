@@ -191,6 +191,9 @@ def main() -> None:
         height=WINDOW_HEIGHT,
         min_size=MIN_SIZE,
         background_color=BACKGROUND,
+        # La selección de texto la decide `web/src/input.css`. Con el valor por
+        # defecto pywebview inyecta un <style> en línea, que la CSP bloquea.
+        text_select=True,
     )
     api.attach(window)
     window.events.loaded += _make_drag_binder(api)
