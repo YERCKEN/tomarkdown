@@ -9,6 +9,12 @@ líneas pasan a una sección con número y fecha.
 
 ## [Unreleased]
 
+### Changed
+
+- **Foco en Windows.** Las pruebas y los paquetes nuevos son solo para Windows;
+  la versión de macOS queda en [v0.3.0](https://github.com/YERCKEN/tomarkdown/releases/tag/v0.3.0). El código sigue siendo
+  multiplataforma.
+
 ## [0.3.0] - 2026-09-09
 
 Primera versión de producción. Verificada en macOS (Apple Silicon) y Windows 11.

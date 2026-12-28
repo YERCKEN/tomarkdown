@@ -11,7 +11,8 @@ on:
 jobs:
   test:
     name: pytest
-    runs-on: ubuntu-latest
+    # La plataforma que se publica. `name` es el check obligatorio de `main`.
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
 

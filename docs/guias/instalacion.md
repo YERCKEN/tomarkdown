@@ -13,13 +13,17 @@ abajo está cómo seguir en cada caso.
 
 ## macOS
 
+> [!NOTE]
+> Descargá la **[v0.3.0](https://github.com/YERCKEN/tomarkdown/releases/tag/v0.3.0)**: es la última versión para macOS. Desde v0.4.0
+> los paquetes nuevos son solo para Windows.
+
 > [!IMPORTANT]
 > El binario es solo para **Mac con Apple Silicon** (M1 o posterior). No hay
 > build para Intel.
 
 ### 1. Montar el `.dmg` y arrastrar a Aplicaciones
 
-Abrí `ToMarkdown-x.y.z.dmg`. La ventana trae `ToMarkdown.app` y un alias a
+Abrí `ToMarkdown-0.3.0.dmg`. La ventana trae `ToMarkdown.app` y un alias a
 `Aplicaciones`: arrastrá el primero sobre el segundo.
 
 ![Ventana del .dmg: arrastrar ToMarkdown.app sobre el alias de Aplicaciones](../images/instalacion/macos-1-drag-to-applications.png)

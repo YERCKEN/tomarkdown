@@ -61,11 +61,16 @@ Descarga el archivo de tu plataforma desde la
 
 ### macOS
 
+> [!NOTE]
+> La versión de macOS queda en **[v0.3.0](https://github.com/YERCKEN/tomarkdown/releases/tag/v0.3.0)**, la última probada en esa
+> plataforma. Desde v0.4.0 el desarrollo, las pruebas y los paquetes nuevos son
+> solo para Windows.
+
 > [!IMPORTANT]
 > El binario es solo para **Mac con Apple Silicon** (M1 o posterior). No hay
 > build para Intel.
 
-Monta `ToMarkdown-x.y.z.dmg`, arrastra `ToMarkdown.app` a `Aplicaciones` (el
+Monta `ToMarkdown-0.3.0.dmg`, arrastra `ToMarkdown.app` a `Aplicaciones` (el
 `.dmg` trae el alias). El `.app` no está firmado, así que la primera vez macOS
 lo bloquea: **clic derecho → Abrir → Abrir**, o
 `xattr -dr com.apple.quarantine /Applications/ToMarkdown.app`.
@@ -264,9 +269,9 @@ uv run pyinstaller --noconfirm build.spec
 Para reemplazar el icono por defecto de PyInstaller por uno propio, ver
 [Cambiar el icono de la app](docs/guias/cambiar-el-icono.md).
 
-Para el release, [`build.yml`](.github/workflows/build.yml) empaqueta el `.app`
-en un `.dmg` (con `hdiutil` y un alias a `/Applications`) y el `.exe` en un
-instalador de Inno Setup ([`packaging/windows/installer.iss`](packaging/windows/installer.iss)),
+Para el release, [`build.yml`](.github/workflows/build.yml) empaqueta el
+`.exe` en un instalador de Inno Setup
+([`packaging/windows/installer.iss`](packaging/windows/installer.iss)),
 más un zip portable del `.exe`. Se dispara al **mergear a `main`** (`develop` es
 integración, `main` producción): el workflow lee `__version__`, y si no existe el
 tag lo crea y publica. El paso a paso está en
@@ -274,8 +279,8 @@ tag lo crea y publica. El paso a paso está en
 
 > [!WARNING]
 > PyInstaller no hace cross compile. El `.app` solo sale desde macOS y el `.exe`
-> solo desde Windows. Por eso `build.yml` usa una matriz con los dos runners. El
-> runner de macOS es Apple Silicon: no se publica build para Intel.
+> solo desde Windows. Desde v0.4.0 `build.yml` solo empaqueta Windows; los
+> pasos de macOS se conservan, pero ese runner está fuera de la matriz.
 
 ### Sobre el tamaño
 

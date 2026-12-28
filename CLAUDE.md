@@ -10,6 +10,19 @@ Python abre un WebView con **pywebview** y expone la clase `Api` directamente al
 JavaScript. **No hay HTTP, ni framework de front, ni backend, ni telemetría.**
 Tiene que funcionar sin conexión.
 
+## Plataformas: foco en Windows
+
+Desde v0.4.0 el desarrollo se enfoca en **Windows**:
+
+- **Pruebas y releases: solo Windows.** CI, `build.yml` y la verificación manual
+  corren en Windows. No se publica paquete nuevo de macOS.
+- **macOS queda en v0.3.0**, la última versión publicada y probada ahí. Más
+  adelante se verá si se retoma.
+- **El código sigue siendo multiplataforma.** No romper ni borrar las ramas de
+  macOS (`clipboard.py`, `settings.py`, `reveal`, `build.spec`, los pasos de
+  macOS de `build.yml`). Lo nuevo se escribe para las dos plataformas, y en docs
+  y changelog no se afirma que funciona en macOS si no se probó.
+
 ## Comandos
 
 ### Desarrollo
@@ -64,14 +77,14 @@ uv run pyinstaller --noconfirm build.spec
 
 macOS → `dist/ToMarkdown.app` (onedir dentro de un `.app`). Windows →
 `dist/ToMarkdown.exe` (onefile). PyInstaller no hace cross-compile: cada binario
-sale de su plataforma, por eso CI usa matriz `macos-latest` + `windows-latest`.
-El runner de macOS es Apple Silicon: no hay build Intel.
+sale de su plataforma. La matriz de `build.yml` hoy solo tiene `windows-latest`
+(ver [Plataformas](#plataformas-foco-en-windows)); los pasos de macOS se conservan
+para poder reactivarlo.
 
 **Modelo de ramas:** `develop` es integración, `main` es producción (lo que hay
 en `main` **es** el último release). El release se dispara al **mergear a
 `main`**: `build.yml` lee `__version__` de `config.py` y, si no existe el tag
-`vX.Y.Z`, empaqueta el `.app` en un `.dmg` (`hdiutil` + alias a `/Applications`)
-y el `.exe` en un instalador de Inno Setup (`packaging/windows/installer.iss`)
+`vX.Y.Z`, empaqueta el `.exe` en un instalador de Inno Setup (`packaging/windows/installer.iss`)
 más un zip portable, crea el tag y publica el release con las notas de la
 sección `[X.Y.Z]` del `CHANGELOG`. `main` está protegida: solo entra por PR.
 Paso a paso en [`docs/guias/verificar-el-release.md`](docs/guias/verificar-el-release.md).
