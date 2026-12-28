@@ -157,7 +157,9 @@ class BudgetedZipConverter(DocumentConverter):
             _store_pending_error(err)
             raise err
 
-        name_hint = stream_info.url or stream_info.local_path or stream_info.filename
+        raw_hint = stream_info.url or stream_info.local_path or stream_info.filename or ""
+        # Usar solo el nombre del archivo para no exponer la ruta local del usuario.
+        name_hint = os.path.basename(raw_hint) or raw_hint
         md_content = f"Content from the zip file `{name_hint}`:\n\n"
 
         try:
