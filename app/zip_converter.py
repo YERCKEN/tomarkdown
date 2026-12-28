@@ -10,6 +10,7 @@ sigue controlando el routing para todos los formatos.
 from __future__ import annotations
 
 import io
+import logging
 import os
 import threading
 import zipfile
@@ -21,6 +22,8 @@ from markitdown._stream_info import StreamInfo
 
 from app import config as _config
 from app.exceptions import ConversionError
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from markitdown import MarkItDown
@@ -72,7 +75,7 @@ def _read_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, budget: _Budget) ->
     """Lee un miembro en trozos contando contra el presupuesto.
 
     Returns:
-        BytesIO seekado a 0, o None si el miembro está cifrado.
+        BytesIO seekado a 0, o None si el miembro no se pudo leer.
 
     Raises:
         ConversionError: si el presupuesto de bytes se supera.
@@ -87,8 +90,12 @@ def _read_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, budget: _Budget) ->
                 buf.write(chunk)
         buf.seek(0)
         return buf
-    except RuntimeError:
-        # Python levanta RuntimeError("File is encrypted…") para miembros cifrados
+    except ConversionError:
+        raise  # límite de presupuesto → propagar para tumbar el zip entero
+    except Exception as exc:
+        # RuntimeError (cifrado), zlib.error (CRC roto), EOFError (truncado),
+        # BadZipFile, etc.: aislar el fallo a este miembro.
+        logger.warning("⚠️ %s: no se pudo leer (%s)", info.filename, exc)
         return None
 
 
@@ -140,6 +147,7 @@ class BudgetedZipConverter(DocumentConverter):
     ) -> DocumentConverterResult:
         budget: _Budget | None = kwargs.get("_zip_budget")
         depth: int | None = kwargs.get("_zip_depth")
+        is_top_level = budget is None  # True solo en la primera llamada, no en anidados
 
         if budget is None:
             # Llamada de primer nivel: crear presupuesto nuevo
@@ -195,7 +203,7 @@ class BudgetedZipConverter(DocumentConverter):
                     raise
 
                 if buf is None:
-                    # Miembro cifrado: saltar sin error
+                    # El miembro no se pudo leer (cifrado, CRC roto, etc.): saltarlo
                     continue
 
                 ext = os.path.splitext(member.filename)[1]
@@ -223,5 +231,14 @@ class BudgetedZipConverter(DocumentConverter):
                 if result is not None:
                     md_content += f"## File: {member.filename}\n\n"
                     md_content += result.markdown + "\n\n"
+
+        if "## File:" not in md_content:
+            err = ConversionError("No se pudo convertir ningún archivo del ZIP")
+            if is_top_level:
+                # Solo almacenar si es el ZIP raíz: así llega al usuario con el mensaje
+                # exacto. Para ZIPs anidados no se almacena, de modo que el ZIP externo
+                # lo trata como un fallo de miembro y continúa con los demás.
+                _store_pending_error(err)
+            raise err
 
         return DocumentConverterResult(markdown=md_content.strip())
