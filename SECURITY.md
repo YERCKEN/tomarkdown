@@ -25,3 +25,9 @@ Usa el **reporte privado de vulnerabilidades de GitHub**:
 
 Recibirás una respuesta en un plazo razonable. Si la vulnerabilidad se confirma,
 se publicará un advisory con crédito al reportante (a menos que prefieras anonimato).
+
+## Auditorías anteriores
+
+| Fecha | Auditor | Referencia |
+|---|---|---|
+| 2026-12-28 | [kendrick25](https://github.com/kendrick25) | [Resolución de hallazgos](docs/seguridad/auditoria-2026-12-28.md) |

@@ -11,6 +11,7 @@ entrada es el [README](../README.md).
 |---|---|
 | [Arquitectura](arquitectura/overview.md) | Las piezas, el modelo de hilos y por qué la conversión es serial |
 | [Contrato de la API](arquitectura/contrato-api.md) | Métodos expuestos al JavaScript, eventos y forma de `FileEntry` |
+| [Auditoría de seguridad 2026-12-28](seguridad/auditoria-2026-12-28.md) | Hallazgos, resoluciones y estado de seguridad actual |
 
 ---
 
