@@ -9,11 +9,52 @@ líneas pasan a una sección con número y fecha.
 
 ## [Unreleased]
 
+Seguridad y robustez, a partir de la auditoría de
+[kendrick25](https://github.com/kendrick25). Qué se hizo con cada hallazgo:
+[resolución de la auditoría](docs/seguridad/auditoria-2026-12-28.md). Probada en
+Windows 11.
+
+### Added
+
+- `SHA256SUMS` y attestation de procedencia en cada release, para comprobar que
+  un binario descargado salió del workflow (#23).
+- `SECURITY.md`, con el canal para reportar vulnerabilidades (#23).
+- Auditoría de las dependencias de Python en CI, en cada cambio y semanal (#22).
+- Dependabot para GitHub Actions, npm y uv (#19).
+
 ### Changed
 
 - **Foco en Windows.** Las pruebas y los paquetes nuevos son solo para Windows;
-  la versión de macOS queda en [v0.3.0](https://github.com/YERCKEN/tomarkdown/releases/tag/v0.3.0). El código sigue siendo
-  multiplataforma.
+  la versión de macOS queda en
+  [v0.3.0](https://github.com/YERCKEN/tomarkdown/releases/tag/v0.3.0). El código
+  sigue siendo multiplataforma.
+- Un `.zip` tiene límites: 1.000 archivos, 500 MB descomprimidos y 3 niveles de
+  zips anidados. Si los supera, se rechaza con un mensaje que dice cuál (#24).
+
+### Fixed
+
+- Un archivo cifrado o dañado dentro de un `.zip` ya no hace fallar el zip
+  entero: se convierte el resto y ese archivo queda marcado con error (#25).
+- El `.md` de un `.zip` ya no incluye la ruta local del archivo, que podía
+  revelar el nombre de usuario (#26).
+- Al reintentar un `.zip` que había fallado, sus archivos internos ya no se
+  quedan en error (#27).
+- Volver a convertir justo al terminar la cola, o limpiarla durante una
+  conversión, ya no deja la app en un estado incorrecto (#27).
+- Guardar ya no falla en silencio si el texto trae caracteres inválidos: se
+  reemplazan por `?` (#29).
+- El mensaje de error largo de una fila ya no aparece cortado por el principio.
+
+### Security
+
+- Dependencias que van en el binario actualizadas (markitdown 0.1.10, Pillow
+  13.0.0, urllib3, certifi, soupsieve): de 53 avisos conocidos a uno, sin parche
+  publicado y en una función que la app no usa directamente (#22).
+- Content-Security-Policy en la ventana: bloquea JavaScript en línea y orígenes
+  remotos (#28).
+- Workflows con permisos mínimos, acciones fijadas a un commit y dependencias
+  bloqueadas (#18, #19, #23).
+- `source-map-js` 1.2.2, solo para desarrollo (#20), y `.env` en `.gitignore` (#21).
 
 ## [0.3.0] - 2026-09-09
 
