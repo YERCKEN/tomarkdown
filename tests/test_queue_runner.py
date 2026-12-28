@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import threading
 
+import pytest
+
 from app.converter import ConversionError
+from app.queue_runner import QueueRunner
 
 
 def _zip_entry(zip_contents):
@@ -119,6 +122,7 @@ def test_reconcilia_zip_contents_con_exito(run_queue):
     assert contents == {"notas.txt": "done", "foto.png": "unsupported", "roto.pdf": "error"}
 
 
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
 def test_error_inesperado_en_run_baja_el_flag(monkeypatch):
     """Un RuntimeError no atrapado en _run() deja is_running en False al terminar el hilo."""
     from app.queue_runner import QueueRunner
@@ -232,3 +236,17 @@ def test_reconcilia_zip_contents_si_falla_el_zip_entero(run_queue):
     contents = {m["path"]: m["status"] for m in entries["id-0"]["zip_contents"]}
     # El no-soportado sigue así: nunca se intentó, no falló.
     assert contents == {"notas.txt": "error", "foto.png": "unsupported"}
+
+
+def test_fallo_al_crear_el_hilo_no_bloquea_la_cola(make_entries, monkeypatch):
+    entries = make_entries(1)
+    runner = QueueRunner(entries, {}, lambda *_: None)
+
+    def sin_hilos(_self):
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr("app.queue_runner.threading.Thread.start", sin_hilos)
+    with pytest.raises(RuntimeError):
+        runner.start(list(entries))
+
+    assert not runner.is_running
