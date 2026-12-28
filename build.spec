@@ -6,12 +6,18 @@ Un solo spec para las dos plataformas. PyInstaller no hace cross compile: el
 matriz con los dos runners.
 
   macOS   -> one folder dentro de un `.app` (arranca más rápido y es lo que
-             hace falta para poder firmar bien)
-  Windows -> one file
+             hace falta para poder firmar bien). El MCP exe queda en
+             Contents/MacOS/tomarkdown-mcp, dentro del mismo bundle.
+  Windows -> dos modos seleccionables con la variable BUILD_MCP_MODE:
+               onefile (default)  ToMarkdown.exe + tomarkdown-mcp.exe independientes
+               onedir             carpeta ToMarkdown/ compartida con los dos .exe
 
-Uso: uv run pyinstaller build.spec
+Uso:
+    uv run pyinstaller build.spec
+    BUILD_MCP_MODE=onedir uv run pyinstaller build.spec   # solo Windows
 """
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -24,6 +30,11 @@ sys.path.insert(0, str(ROOT))
 from app.config import APP_ID, APP_NAME, CONVERTER_IMPORTS, __version__  # noqa: E402
 
 IS_MACOS = sys.platform == "darwin"
+
+# Modo de bundle en Windows (irrelevante en macOS, que siempre es onedir/bundle)
+# onefile: ToMarkdown.exe + tomarkdown-mcp.exe como dos onefile independientes
+# onedir:  dist/ToMarkdown/ con los dos .exe compartiendo binarios (para Inno Setup)
+BUILD_MCP_MODE = os.environ.get("BUILD_MCP_MODE", "onefile")
 
 # Icono propio del binario. Se toma solo si el archivo existe, así el build
 # sigue funcionando sin `assets/` (usa el icono por defecto de PyInstaller).
@@ -72,6 +83,10 @@ excludes = [
     "youtube_transcript_api",
 ]
 
+# ---------------------------------------------------------------------------
+# Main app analysis
+# ---------------------------------------------------------------------------
+
 analysis = Analysis(  # noqa: F821
     [str(ROOT / "app" / "main.py")],
     pathex=[str(ROOT)],
@@ -88,7 +103,44 @@ analysis = Analysis(  # noqa: F821
 
 pyz = PYZ(analysis.pure)  # noqa: F821
 
+# ---------------------------------------------------------------------------
+# MCP server analysis (spike: solo list_supported_formats, sin markitdown)
+#
+# En #32 se agregarán:
+#   binaries=binaries                    (onnxruntime)
+#   datas += collect_data_files("magika")
+#   hiddenimports=[*CONVERTER_IMPORTS, "magika", "onnxruntime"]
+# porque el tool convert necesitará el engine completo.
+# ---------------------------------------------------------------------------
+
+mcp_datas = [(str(_licenses), ".")]
+
+mcp_analysis = Analysis(  # noqa: F821
+    [str(ROOT / "app" / "mcp_main.py")],
+    pathex=[str(ROOT)],
+    binaries=[],
+    datas=mcp_datas,
+    hiddenimports=[],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=excludes + ["pywebview"],
+    noarchive=False,
+    optimize=0,
+)
+
+mcp_pyz = PYZ(mcp_analysis.pure)  # noqa: F821
+
+# ---------------------------------------------------------------------------
+# macOS: .app bundle con ambos ejecutables en Contents/MacOS/
+# ---------------------------------------------------------------------------
+
 if IS_MACOS:
+    MERGE(  # noqa: F821
+        (analysis, APP_NAME, f"{APP_NAME}.app/Contents/MacOS/{APP_NAME}"),
+        (mcp_analysis, "tomarkdown-mcp", f"{APP_NAME}.app/Contents/MacOS/tomarkdown-mcp"),
+    )
+
     exe = EXE(  # noqa: F821
         pyz,
         analysis.scripts,
@@ -107,10 +159,32 @@ if IS_MACOS:
         entitlements_file=None,
     )
 
+    mcp_exe = EXE(  # noqa: F821
+        mcp_pyz,
+        mcp_analysis.scripts,
+        [],
+        exclude_binaries=True,
+        name="tomarkdown-mcp",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        console=True,
+        disable_windowed_traceback=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,
+        entitlements_file=None,
+        icon=ICON_MAC,
+    )
+
     collected = COLLECT(  # noqa: F821
         exe,
         analysis.binaries,
         analysis.datas,
+        mcp_exe,
+        mcp_analysis.binaries,
+        mcp_analysis.datas,
         strip=False,
         upx=False,
         upx_exclude=[],
@@ -135,25 +209,116 @@ if IS_MACOS:
             "NSRequiresAquaSystemAppearance": False,
         },
     )
+
+# ---------------------------------------------------------------------------
+# Windows
+# ---------------------------------------------------------------------------
+
 else:
-    exe = EXE(  # noqa: F821
-        pyz,
-        analysis.scripts,
-        analysis.binaries,
-        analysis.datas,
-        [],
-        name=APP_NAME,
-        debug=False,
-        bootloader_ignore_signals=False,
-        strip=False,
-        upx=False,
-        upx_exclude=[],
-        runtime_tmpdir=None,
-        console=False,
-        disable_windowed_traceback=False,
-        argv_emulation=False,
-        target_arch=None,
-        codesign_identity=None,
-        entitlements_file=None,
-        icon=ICON_WIN,
-    )
+    if BUILD_MCP_MODE == "onedir":
+        # Opción B: carpeta compartida con los dos .exe
+        # Ventaja: los binarios de Python, onnxruntime y markitdown se guardan
+        # una sola vez aunque en #32 el MCP también los necesite.
+        MERGE(  # noqa: F821
+            (analysis, APP_NAME, APP_NAME),
+            (mcp_analysis, "tomarkdown-mcp", "tomarkdown-mcp"),
+        )
+
+        exe = EXE(  # noqa: F821
+            pyz,
+            analysis.scripts,
+            [],
+            exclude_binaries=True,
+            name=APP_NAME,
+            debug=False,
+            bootloader_ignore_signals=False,
+            strip=False,
+            upx=False,
+            console=False,
+            disable_windowed_traceback=False,
+            argv_emulation=False,
+            target_arch=None,
+            codesign_identity=None,
+            entitlements_file=None,
+            icon=ICON_WIN,
+        )
+
+        mcp_exe = EXE(  # noqa: F821
+            mcp_pyz,
+            mcp_analysis.scripts,
+            [],
+            exclude_binaries=True,
+            name="tomarkdown-mcp",
+            debug=False,
+            bootloader_ignore_signals=False,
+            strip=False,
+            upx=False,
+            console=True,
+            disable_windowed_traceback=False,
+            argv_emulation=False,
+            target_arch=None,
+            codesign_identity=None,
+            entitlements_file=None,
+            icon=ICON_WIN,
+        )
+
+        collected = COLLECT(  # noqa: F821
+            exe,
+            analysis.binaries,
+            analysis.datas,
+            mcp_exe,
+            mcp_analysis.binaries,
+            mcp_analysis.datas,
+            strip=False,
+            upx=False,
+            upx_exclude=[],
+            name=APP_NAME,
+        )
+
+    else:
+        # Opción A (default): dos onefile independientes
+        # Más simple; el instalador de Inno Setup los empaqueta juntos de todas formas.
+        # Con el tool convert de #32, el total se duplica vs. onedir.
+        exe = EXE(  # noqa: F821
+            pyz,
+            analysis.scripts,
+            analysis.binaries,
+            analysis.datas,
+            [],
+            name=APP_NAME,
+            debug=False,
+            bootloader_ignore_signals=False,
+            strip=False,
+            upx=False,
+            upx_exclude=[],
+            runtime_tmpdir=None,
+            console=False,
+            disable_windowed_traceback=False,
+            argv_emulation=False,
+            target_arch=None,
+            codesign_identity=None,
+            entitlements_file=None,
+            icon=ICON_WIN,
+        )
+
+        mcp_exe = EXE(  # noqa: F821
+            mcp_pyz,
+            mcp_analysis.scripts,
+            mcp_analysis.binaries,
+            mcp_analysis.datas,
+            [],
+            name="tomarkdown-mcp",
+            debug=False,
+            bootloader_ignore_signals=False,
+            strip=False,
+            upx=False,
+            upx_exclude=[],
+            runtime_tmpdir=None,
+            console=True,
+            disable_windowed_traceback=False,
+            argv_emulation=False,
+            target_arch=None,
+            codesign_identity=None,
+            entitlements_file=None,
+            icon=ICON_WIN,
+        )
