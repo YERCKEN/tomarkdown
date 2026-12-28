@@ -62,8 +62,8 @@ sequenceDiagram
 | Hilo | Qué corre ahí | Regla |
 |---|---|---|
 | Principal | El bucle de la ventana | Nunca se le da trabajo pesado: bloquearlo congela la app entera. |
-| `js_api` | Cada método de `Api` que llama el front | pywebview los ejecuta en hilos propios. `start_conversion` retorna de inmediato. |
-| Cola | `QueueRunner._run` | Convierte y empuja eventos con `run_js`. |
+| `js_api` | Cada método de `Api` que llama el front | pywebview los ejecuta en hilos propios. `start_conversion` retorna de inmediato. Dos llamadas simultáneas son seguras: `QueueRunner.start()` protege el check-and-set con un lock propio. |
+| Cola | `QueueRunner._run` | Convierte y empuja eventos con `run_js`. Baja `is_running` antes de emitir `queue:done`, así el front puede reiniciar la cola desde su handler. Un `finally` lo baja también si ocurre un error inesperado. |
 
 ### Por qué `run_js` y no `evaluate_js`
 

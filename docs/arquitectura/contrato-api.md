@@ -34,9 +34,9 @@ con el mismo nombre en carpetas distintas son dos entradas.
 
 | Método | Devuelve | Qué hace |
 |---|---|---|
-| `start_conversion(file_ids)` | `None` | Arranca el hilo y retorna de inmediato. El progreso viaja por eventos. |
+| `start_conversion(file_ids)` | `None` | Arranca el hilo y retorna de inmediato. El progreso viaja por eventos. Acepta una nueva cola aunque `queue:done` acabe de emitirse: `is_running` ya es `False` en ese instante. |
 | `cancel_conversion()` | `None` | Marca la bandera. El archivo en curso **termina**; los pendientes pasan a `cancelled`. |
-| `clear()` | `list` | Vacía la cola. Cancela primero si hay una conversión en curso. |
+| `clear()` | `list` | Cancela si hay conversión en curso y vacía el store. El runner descarta el resultado del archivo en curso si su entrada ya no está al terminar. |
 
 Los archivos que ya están en `done` no se vuelven a convertir aunque se manden
 en `file_ids`.
@@ -141,6 +141,10 @@ sola llamada y no expone progreso por archivo interno:
    (`ZipConverter`); lo que sigue `pending` y no aparece ahí pasa a `error`
    (era soportado por extensión pero markitdown lo saltó igual, o el zip
    entero falló). `unsupported` no cambia: nunca se intentó.
+
+Al **reintentar** un zip que falló, los miembros que quedaron en `error` se
+restablecen a `pending` antes de intentar de nuevo, para que la reconciliación
+los actualice correctamente.
 
 ---
 
