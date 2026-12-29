@@ -1,6 +1,10 @@
 # MCP: servidor stdio
 
-Implementación del servidor MCP de ToMarkdown. Iniciado como spike en #31 y completado en #32.
+Referencia técnica del servidor MCP de ToMarkdown: protocolo, herramientas,
+seguridad de rutas e implementación.
+
+Para conectar el servidor a un cliente, ver la
+[guía de uso](../guias/mcp.md).
 
 ---
 
@@ -268,25 +272,7 @@ pero el MCP server es `console=True`, así que stderr está disponible.
 
 ---
 
-## Resultado del spike #31 (cliente real)
-
-Probado con `claude mcp add tomarkdown-mcp-test <exe> --scope local`:
-
-```
-$ claude -p "Llama a list_supported_formats del servidor tomarkdown-mcp-test"
-La herramienta respondió bien. Estos son los primeros 5 de los 17 formatos:
-| .csv | CSV |
-| .docx | Word |
-| .epub | EPUB |
-| .htm | HTML |
-| .html | HTML |
-```
-
-`claude mcp list` informó `✔ Connected`. El servidor fue eliminado después de la prueba.
-
----
-
-## Instalador y CI (#33)
+## Distribución
 
 El instalador Inno Setup (`packaging/windows/installer.iss`) instala la carpeta
 `dist/ToMarkdown/` completa. El portable es un zip de esa misma carpeta (con
@@ -296,6 +282,5 @@ El instalador Inno Setup (`packaging/windows/installer.iss`) instala la carpeta
 1. `--self-check` sobre `dist/ToMarkdown/ToMarkdown.exe` (prueba la app)
 2. `mcp_smoke.py` sobre `dist/ToMarkdown/tomarkdown-mcp.exe` (prueba el servidor)
 
-Además prueba el instalador en el runner: upgrade desde v0.4.0, reinstalación
-con el servidor abierto, smoke + --self-check sobre la instalación real, y
-desinstalación.
+Además prueba el instalador en el runner: upgrade, reinstalación con el servidor
+abierto, smoke + --self-check sobre la instalación real, y desinstalación.
