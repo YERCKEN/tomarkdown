@@ -129,6 +129,7 @@ web/ (index.html + app.js)  --pywebview.api.metodo()-->  app/api.py (clase Api)
 | `app/clipboard.py` | Lee el portapapeles nativo del SO para pegar archivos con `Cmd+V`/`Ctrl+V`. pywebview no expone esto: usa `pyobjc` en macOS y `pywin32` en Windows (dependencias condicionadas por plataforma en `pyproject.toml`). Cualquier fallo nativo devuelve vacío/`False`, nunca propaga. |
 | `app/mcp_server.py` | Servidor JSON-RPC 2.0: protocolo MCP stdio, herramientas `convert_file` y `list_supported_formats`, seguridad de rutas. Binario de consola separado (`console=True` en `build.spec`). |
 | `app/mcp_main.py` | Punto de entrada del servidor MCP: argparse (`--allow-dir`, `--version`), validación de rutas y arranque de `run_stdio()`. |
+| `app/mcp_setup.py` | Textos de la pantalla «Conectar a una IA»: el prompt para un agente, el comando y el JSON. Solo genera texto, no toca la configuración de ningún cliente. |
 | `app/main.py` | Crea la ventana, enlaza el drop nativo, ofrece `--self-check`. |
 
 El **contrato completo** (métodos de `Api`, eventos, forma de `FileEntry`) está

@@ -627,6 +627,35 @@
     animation: about-in 160ms cubic-bezier(0.2, 0, 0, 1);
   }
 
+  /* Las instrucciones para la IA traen rutas y comandos: necesitan más ancho. */
+  .about-card--wide {
+    max-width: 600px;
+  }
+
+  /* Texto para copiar tal cual. Corta en cualquier carácter: una ruta larga no
+     tiene espacios donde partirse. */
+  .code-block {
+    padding: 10px 12px;
+    background-color: var(--color-base);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-badge);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--color-ink-muted);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .code-block--tall {
+    max-height: 190px;
+    overflow-y: auto;
+  }
+
+  .connect-manual summary {
+    width: fit-content;
+  }
+
   /* La tarjeta es `tabindex="0"` solo para poder recorrerla con el teclado; no
      es un control, así que no lleva el anillo de foco que sí llevan los botones. */
   .about-card:focus,
