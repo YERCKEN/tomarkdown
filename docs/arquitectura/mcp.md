@@ -237,7 +237,7 @@ independiente. En onedir ese payload se guarda una sola vez en `_internal/`.
 | `tests/test_mcp_smoke.py` | Tests de mcp_smoke.py: timeout, basura, respuestas faltantes |
 | `build.spec` | Segundo EXE de consola con magika + onnxruntime + CONVERTER_IMPORTS; onedir |
 | `scripts/mcp_smoke.py` | Smoke test del exe empaquetado: initialize, tools/list, conversión real, rechazo |
-| `packaging/windows/installer.iss` | Instalador Inno Setup: carpeta onedir, ForceCloseApplications, InstallDelete |
+| `packaging/windows/installer.iss` | Instalador Inno Setup: carpeta onedir, CloseApplications=force, InstallDelete |
 
 ---
 
