@@ -86,7 +86,8 @@ lo bloquea: **clic derecho → Abrir → Abrir**, o
 - **Instalador** (`ToMarkdown-Setup-x.y.z.exe`): instala en Archivos de
   programa, agrega acceso en el menú inicio y un desinstalador.
 - **Portable** (`ToMarkdown-x.y.z-portable.zip`): descomprime y ejecuta
-  `ToMarkdown.exe`, sin instalar nada.
+  `ToMarkdown\ToMarkdown.exe`, sin instalar nada. El `.exe` necesita la carpeta
+  `_internal` a su lado: mueve la carpeta entera, no el archivo suelto.
 
 Al ser un binario sin firmar, SmartScreen avisa la primera vez:
 **Más información → Ejecutar de todas formas**.
@@ -106,7 +107,11 @@ con código 0 si todo está bien.
 ```
 
 En Windows el ejecutable es de tipo ventana y no escribe en consola: ahí solo
-cuenta el código de salida (`echo $LASTEXITCODE`).
+cuenta el código de salida, y hay que pedirle a PowerShell que lo espere:
+
+```powershell
+(Start-Process "C:\Program Files\ToMarkdown\ToMarkdown.exe" "--self-check" -Wait -PassThru).ExitCode
+```
 
 ---
 

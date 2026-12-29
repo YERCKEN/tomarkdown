@@ -9,6 +9,32 @@ líneas pasan a una sección con número y fecha.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
+ToMarkdown se conecta a Claude y a otras IA. Probada en Windows 11.
+
+### Added
+
+- **Servidor MCP** (`tomarkdown-mcp.exe`), incluido en el instalador y en el
+  portable: una IA puede convertir tus documentos sin que abras la app. Funciona
+  sin internet, sin Python y solo lee las carpetas que le indiques (#31, #32, #33).
+- [Guía para conectarlo](https://github.com/YERCKEN/tomarkdown/blob/main/docs/guias/mcp.md)
+  a Claude Desktop, Claude Code y otros clientes (#34).
+
+### Changed
+
+- **El portable ahora es una carpeta**, no un solo `.exe`: `ToMarkdown.exe`
+  necesita `_internal` a su lado (#33).
+- CI instala la app, la actualiza desde v0.4.0 y con el servidor en uso, y la
+  desinstala antes de publicar (#33).
+
+### Fixed
+
+- La app ya no se cae si otro programa la abre con una codificación antigua de
+  Windows en la salida de errores.
+- El `--self-check` de CI espera a que la app termine antes de dar el resultado
+  por bueno.
+
 ## [0.4.0] - 2026-12-28
 
 Seguridad y robustez, a partir de la auditoría de
