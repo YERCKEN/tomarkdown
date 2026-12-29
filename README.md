@@ -112,7 +112,7 @@ cuenta el código de salida (`echo $LASTEXITCODE`).
 
 ## Usar con una IA (servidor MCP)
 
-Desde v0.4.0 (solo Windows), ToMarkdown incluye un servidor MCP
+Desde v0.5.0 (solo Windows), ToMarkdown incluye un servidor MCP
 (`tomarkdown-mcp.exe`) que permite a una IA como Claude pedir conversiones
 directamente desde la conversación, sin que tengas que abrir la app.
 
