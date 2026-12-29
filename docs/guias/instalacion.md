@@ -69,7 +69,7 @@ Dos opciones:
 - **Instalador** (`ToMarkdown-Setup-x.y.z.exe`): instala en Archivos de
   programa, agrega acceso en el menú inicio y un desinstalador.
 - **Portable** (`ToMarkdown-x.y.z-portable.zip`): descomprimí y ejecutá
-  `ToMarkdown.exe`, sin instalar nada.
+  `ToMarkdown\ToMarkdown.exe`, sin instalar nada.
 
 ### Con el instalador
 
@@ -99,18 +99,18 @@ ToMarkdown → Desinstalar**. Se va limpio, sin dejar carpeta ni accesos.
 
 ### Con el portable
 
-Descomprimí `ToMarkdown-x.y.z-portable.zip` y ejecutá `ToMarkdown.exe`. La
-primera vez SmartScreen avisa igual (**Más información → Ejecutar de todas
+Descomprimí `ToMarkdown-x.y.z-portable.zip` y ejecutá `ToMarkdown.exe` dentro de
+la carpeta `ToMarkdown`. Si la movés, mové la carpeta entera: el `.exe` necesita
+`_internal` a su lado. La primera vez SmartScreen avisa igual (**Más información → Ejecutar de todas
 formas**).
 
 ### Verificar que quedó completa
 
 El ejecutable de Windows es de tipo ventana y no escribe en consola: ahí solo
-cuenta el código de salida.
+cuenta el código de salida. `-Wait` hace que PowerShell espere a que termine.
 
 ```powershell
-& "C:\Program Files\ToMarkdown\ToMarkdown.exe" --self-check
-echo $LASTEXITCODE   # 0 = todo bien
+(Start-Process "C:\Program Files\ToMarkdown\ToMarkdown.exe" "--self-check" -Wait -PassThru).ExitCode   # 0 = todo bien
 ```
 
 ---
