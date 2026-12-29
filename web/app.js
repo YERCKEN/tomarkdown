@@ -69,6 +69,9 @@ const el = {
   connectFolderBtn: document.getElementById('btn-connect-folder'),
   connectFolder: document.getElementById('connect-folder'),
   connectPrompt: document.getElementById('connect-prompt'),
+  connectShare: document.getElementById('connect-share'),
+  connectManualHint: document.getElementById('connect-manual-hint'),
+  connectManualCopies: document.querySelectorAll('.connect-manual [data-copy]'),
   connectCommand: document.getElementById('connect-command'),
   connectConfig: document.getElementById('connect-config'),
   clipboardHint: document.getElementById('clipboard-hint'),
@@ -808,10 +811,9 @@ function openAbout() {
 function trapDialogFocus(event) {
   if (event.key !== 'Tab') return;
   const dialog = state.dialog;
-  // Lo que está dentro de un <details> cerrado no se puede enfocar.
-  const nodes = [...dialog.querySelectorAll('[tabindex="0"], button, summary')].filter((node) =>
-    node.checkVisibility(),
-  );
+  // Un botón deshabilitado o dentro de un <details> cerrado no se puede enfocar.
+  const focusable = '[tabindex="0"], button:not(:disabled), summary';
+  const nodes = [...dialog.querySelectorAll(focusable)].filter((node) => node.checkVisibility());
   if (nodes.length === 0) return;
 
   const first = nodes[0];
@@ -840,6 +842,10 @@ function renderConnect() {
   el.connectPrompt.textContent = setup.prompt;
   el.connectCommand.textContent = setup.command;
   el.connectConfig.textContent = setup.config;
+  el.connectShare.textContent = setup.share_prompt;
+  // Sin carpeta, el comando lleva una ruta de ejemplo que no funcionaría.
+  el.connectManualHint.hidden = Boolean(setup.folder);
+  for (const button of el.connectManualCopies) button.disabled = !setup.folder;
 }
 
 async function openConnect() {
@@ -874,6 +880,7 @@ async function copyBlock(button) {
     label.textContent = 'Copiado';
   } catch {
     // Sin permiso de portapapeles: se deja seleccionado para copiarlo a mano.
+    source.hidden = false;
     window.getSelection().selectAllChildren(source);
     label.textContent = `Pulsa ${IS_MAC ? '⌘C' : 'Ctrl+C'}`;
   }

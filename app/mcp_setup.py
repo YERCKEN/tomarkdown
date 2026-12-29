@@ -18,6 +18,19 @@ RELEASES_URL = "https://github.com/YERCKEN/tomarkdown/releases/latest"
 #: Donde lo deja el instalador. Se usa si esta copia de la app no trae el servidor.
 DEFAULT_SERVER = r"C:\Program Files\ToMarkdown\tomarkdown-mcp.exe"
 
+#: Donde Windows guarda la carpeta elegida al instalar. El identificador es el
+#: `AppId` de `packaging/windows/installer.iss`.
+UNINSTALL_KEY = (
+    r"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+    r"\{9195F4F7-F57C-4CCD-935A-734E6716DDFB}_is1"
+)
+
+#: Va el comando entero y no solo la clave: en Git Bash, la terminal de Claude Code
+#: en Windows, `reg query ... /v` falla porque convierte `/v` en una ruta.
+FIND_INSTALL_COMMAND = (
+    f"powershell -NoProfile -Command \"(Get-ItemProperty '{UNINSTALL_KEY}').InstallLocation\""
+)
+
 #: Lo que se muestra en lugar de la carpeta mientras no se elige una.
 FOLDER_PLACEHOLDER = r"C:\ruta\de\tu\carpeta"
 
@@ -49,23 +62,32 @@ def build_setup(server: str | None, folder: str | None) -> dict:
 
     :param server: Ruta del ejecutable; `None` si esta copia no lo trae.
     :param folder: Carpeta permitida; `None` si todavía no se eligió. En ese caso
-        el prompt pide al agente que la pregunte, y sirve para compartirlo.
+        el prompt pide al agente que la pregunte.
+    :returns: `share_prompt` es para otra persona: no lleva rutas de este equipo.
     """
     exe = server or DEFAULT_SERVER
-    target = folder or FOLDER_PLACEHOLDER
-    command = f'claude mcp add --scope user tomarkdown -- "{exe}" --allow-dir "{target}"'
-    entry = {"tomarkdown": {"command": exe, "args": ["--allow-dir", target]}}
+    command, entry = _client_setup(exe, folder)
 
     return {
         "included": server is not None,
         "folder": folder or "",
         "command": command,
         "config": json.dumps({"mcpServers": entry}, ensure_ascii=False, indent=2),
-        "prompt": _prompt(exe, folder, command, entry),
+        "prompt": _prompt(exe, folder),
+        "share_prompt": _prompt(DEFAULT_SERVER, None),
     }
 
 
-def _prompt(exe: str, folder: str | None, command: str, entry: dict) -> str:
+def _client_setup(exe: str, folder: str | None) -> tuple[str, dict]:
+    """Comando de Claude Code y entrada de `mcpServers`."""
+    target = folder or FOLDER_PLACEHOLDER
+    command = f'claude mcp add --scope user tomarkdown -- "{exe}" --allow-dir "{target}"'
+    return command, {"tomarkdown": {"command": exe, "args": ["--allow-dir", target]}}
+
+
+def _prompt(exe: str, folder: str | None) -> str:
+    command, entry = _client_setup(exe, folder)
+    default_step = "" if exe == DEFAULT_SERVER else f"\n   - Mira en {DEFAULT_SERVER}"
     if folder:
         folder_line = folder
         folder_step = "Si no existe, pregúntame antes de crearla."
@@ -87,9 +109,15 @@ DATOS
 - Carpeta que podrá leer: {folder_line}
 
 PASOS
-1. Comprueba que existe el servidor. Si no está en esa ruta, búscalo en \
-{DEFAULT_SERVER}. Si tampoco está, no sigas: dime que instale ToMarkdown desde \
-{RELEASES_URL}
+1. Comprueba que existe el servidor en esa ruta. Si no está, búscalo en este \
+orden y usa la ruta que encuentres en los demás pasos:{default_step}
+   - Mira en la carpeta donde se instaló, que te da este comando: \
+{FIND_INSTALL_COMMAND}
+   - Si sigue sin aparecer, pregúntame en qué carpeta tengo ToMarkdown: puede \
+ser la versión portable.
+   Si encuentras ToMarkdown.exe sin tomarkdown-mcp.exe al lado, es una versión \
+antigua y hay que actualizarla. Si no tengo ToMarkdown o hay que actualizarlo, \
+dame este enlace y espera a que termine: {RELEASES_URL}
 2. Revisa la carpeta. {folder_step}
 3. Mira si ya hay un servidor MCP llamado «tomarkdown». Si lo hay, muéstrame su \
 configuración y pregúntame antes de cambiarla.
