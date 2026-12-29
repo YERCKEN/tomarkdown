@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import logging
 import os
 import sys
@@ -30,7 +31,12 @@ def _setup_logging(debug: bool) -> None:
     Empaquetada en modo ventana no hay consola: en el `.exe` de Windows
     `sys.stderr` es `None`, y un `StreamHandler` sobre `None` falla en cada
     línea que se registre. Por eso el handler se elige en runtime.
+
+    Si otro programa la lanza con stderr en cp1252, un emoji del log la tumbaría:
+    los caracteres que no caben se escriben escapados.
     """
+    if isinstance(sys.stderr, io.TextIOWrapper):
+        sys.stderr.reconfigure(errors="backslashreplace")
     handler: logging.Handler = (
         logging.StreamHandler(sys.stderr) if sys.stderr is not None else logging.NullHandler()
     )

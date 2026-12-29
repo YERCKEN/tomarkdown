@@ -21,6 +21,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+#: Texto que `gen_selfcheck_samples.py` escribe en cada muestra.
+EXPECTED_TEXT = "Muestra de ToMarkdown"
+
 
 def _ndjson(messages: list[dict]) -> str:
     return "\n".join(json.dumps(m, ensure_ascii=True) for m in messages) + "\n"
@@ -124,6 +127,7 @@ def _run_requests(
             capture_output=True,
             text=True,
             encoding="utf-8",
+            errors="replace",
             timeout=timeout,
         )
     except subprocess.TimeoutExpired:
@@ -186,8 +190,9 @@ def _verify(responses: list[dict]) -> tuple[bool, str]:
         msg = content[0].get("text", "") if content else ""
         return False, f"convert_file (PDF) devolvió isError: {msg}"
     content = result3.get("content") or []
-    if not content or not content[0].get("text"):
-        return False, "convert_file (PDF) devolvió contenido vacío"
+    # El servidor añade un aviso y metadatos: que haya texto no prueba la conversión.
+    if not content or EXPECTED_TEXT not in content[0].get("text", ""):
+        return False, "convert_file (PDF) no devolvió el texto del documento"
 
     # 4. rechazo fuera de carpeta
     r4 = by_id.get(4)

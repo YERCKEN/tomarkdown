@@ -25,7 +25,7 @@ def _make_responses(
     proto: str = "2025-11-25",
     tool_names: list[str] | None = None,
     pdf_is_error: bool = False,
-    pdf_text: str = "# PDF convertido",
+    pdf_text: str = "# Muestra de ToMarkdown",
     outside_is_error: bool = True,
 ) -> list[dict]:
     if tool_names is None:
@@ -167,7 +167,7 @@ def test_verify_pdf_is_error():
 def test_verify_pdf_empty_text():
     ok, msg = _verify(_make_responses(pdf_text=""))
     assert not ok
-    assert "vacío" in msg
+    assert "texto del documento" in msg
 
 
 def test_verify_no_outside_rejection():

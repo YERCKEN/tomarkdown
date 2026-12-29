@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import importlib
+import io
+import logging
+import sys
 
 import pytest
 
 from app.config import CONVERTER_IMPORTS
-from app.main import _echo, _expand_paths, _self_check
+from app.main import _echo, _expand_paths, _self_check, _setup_logging
 from scripts.gen_selfcheck_samples import write_samples
 
 # ------------------------------------------------------ CONVERTER_IMPORTS
@@ -92,3 +95,24 @@ def test_echo_degrada_a_ascii_si_la_consola_no_soporta_unicode(monkeypatch):
 
     assert "hola" in fake.getvalue()
     assert "✓" not in fake.getvalue()
+
+
+# --------------------------------------------------------------- _setup_logging
+
+
+def test_log_con_emoji_no_revienta_en_stderr_cp1252(monkeypatch):
+    """Lanzada con stderr en cp1252 estricto, la app se caía al loguear un emoji."""
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stderr", io.TextIOWrapper(raw, encoding="cp1252", errors="strict"))
+    root = logging.getLogger()
+    handlers, level = root.handlers[:], root.level
+    # basicConfig(force=True) cierra los handlers previos: se apartan los de pytest
+    root.handlers.clear()
+    try:
+        _setup_logging(debug=False)
+        logging.getLogger("app.prueba").info("🚀 arranque")
+        sys.stderr.flush()
+    finally:
+        root.handlers[:] = handlers
+        root.setLevel(level)
+    assert b"arranque" in raw.getvalue()

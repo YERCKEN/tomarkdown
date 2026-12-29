@@ -29,7 +29,7 @@ def main() -> None:
     # subprocess que lo captura con encoding="utf-8" pueda leerlo sin errores.
     if hasattr(sys.stderr, "reconfigure"):
         try:
-            sys.stderr.reconfigure(encoding="utf-8")
+            sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
         except (AttributeError, TypeError):
             pass
 

@@ -15,7 +15,7 @@
 ; unico, sin _internal):
 ;   - [InstallDelete] borra {app}\_internal antes de instalar, eliminando restos
 ;     de versiones onedir anteriores sin tocar {app}\ entero.
-;   - ForceCloseApplications cierra forzosamente tomarkdown-mcp.exe si un cliente
+;   - CloseApplications=force cierra forzosamente tomarkdown-mcp.exe si un cliente
 ;     MCP lo tiene abierto (proceso de consola, RestartManager no siempre lo cierra).
 ;   - El desinstalador incluye ToMarkdown.exe, tomarkdown-mcp.exe y _internal\.
 
@@ -50,10 +50,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 ; tomarkdown-mcp.exe es un proceso de consola sin ventana; RestartManager puede
-; no lograr cerrarlo cuando un cliente MCP lo tiene abierto. ForceCloseApplications
-; lo mata forzosamente antes de que [InstallDelete] y [Files] modifiquen los binarios.
-CloseApplications=yes
-ForceCloseApplications=yes
+; no lograr cerrarlo cuando un cliente MCP lo tiene abierto. El valor `force`
+; lo cierra igualmente antes de que [InstallDelete] y [Files] modifiquen los binarios.
+CloseApplications=force
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
