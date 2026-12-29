@@ -76,23 +76,28 @@ uv run pyinstaller --noconfirm build.spec
 ```
 
 macOS → `dist/ToMarkdown.app` (onedir dentro de un `.app`). Windows →
-`dist/ToMarkdown.exe` (onefile). PyInstaller no hace cross-compile: cada binario
-sale de su plataforma. La matriz de `build.yml` hoy solo tiene `windows-latest`
+`dist/ToMarkdown/` (onedir): `ToMarkdown.exe`, `tomarkdown-mcp.exe` y `_internal/`
+compartido. PyInstaller no hace cross-compile: cada binario sale de su plataforma.
+La matriz de `build.yml` hoy solo tiene `windows-latest`
 (ver [Plataformas](#plataformas-foco-en-windows)); los pasos de macOS se conservan
 para poder reactivarlo.
 
 **Modelo de ramas:** `develop` es integración, `main` es producción (lo que hay
 en `main` **es** el último release). El release se dispara al **mergear a
 `main`**: `build.yml` lee `__version__` de `config.py` y, si no existe el tag
-`vX.Y.Z`, empaqueta el `.exe` en un instalador de Inno Setup (`packaging/windows/installer.iss`)
-más un zip portable, crea el tag y publica el release con las notas de la
-sección `[X.Y.Z]` del `CHANGELOG`. `main` está protegida: solo entra por PR.
+`vX.Y.Z`, empaqueta la carpeta `dist/ToMarkdown/` en un instalador de Inno Setup
+(`packaging/windows/installer.iss`) y en un zip portable, crea el tag y publica
+el release con las notas de la sección `[X.Y.Z]` del `CHANGELOG`. `main` está
+protegida: solo entra por PR.
 Paso a paso en [`docs/guias/verificar-el-release.md`](docs/guias/verificar-el-release.md).
 
 ### Verificar un bundle
 
 ```bash
+# macOS
 /Applications/ToMarkdown.app/Contents/MacOS/ToMarkdown --self-check [archivo | carpeta ...]
+# Windows (onedir)
+dist\ToMarkdown\ToMarkdown.exe --self-check [archivo | carpeta ...]
 ```
 
 Sin abrir la ventana: importa `CONVERTER_IMPORTS` y convierte. Sin argumentos usa

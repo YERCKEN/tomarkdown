@@ -98,8 +98,8 @@ def test_extension_ignora_mayusculas():
 
 ```bash
 uv run python -m app.main --self-check
-# o, sobre un bundle ya construido:
-./dist/ToMarkdown.exe --self-check [archivo | carpeta ...]
+# o, sobre un bundle ya construido (Windows onedir):
+./dist/ToMarkdown/ToMarkdown.exe --self-check [archivo | carpeta ...]
 ```
 
 Sin abrir la ventana, hace dos cosas:

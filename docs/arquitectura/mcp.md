@@ -200,31 +200,30 @@ dependencias extra.
 
 ### 2. Estrategia de bundle: onedir compartido (Windows)
 
-**Para el instalador Inno Setup (#33): opción B (onedir compartido).**
-Para el spike actual: opción A (dos onefile, default del spec).
+**Elegida: onedir compartido.** `build.spec` siempre produce `dist/ToMarkdown/`
+con los dos `.exe` compartiendo `_internal/`. El instalador Inno Setup y el
+portable usan esa misma carpeta; no hay código muerto ni modos alternativos.
 
-#### Medidas reales (Windows, onedir `BUILD_MCP_MODE=onedir`, #32)
+#### Medidas reales (Windows, onedir integrado, #32 + #33)
 
 | Métrica | Valor |
 |---|---|
-| `initialize` + `tools/list` (frío, sin conversión) | **245 ms** |
-| Primera conversión (pdf+docx+xlsx+zip, carga del modelo incluida) | **~2 800 ms** |
+| Arranque frío (`initialize` + `tools/list`, sin conversión) | **~390 ms** |
+| Primera conversión (carga del modelo incluida) | **~970 ms** |
 | Segunda conversión del mismo archivo (caché) | **< 50 ms** |
 | Rechazo fuera de carpeta permitida | inmediato, `isError: true` |
-| RAM pico (proceso, una conversión pptx) | **~125 MB** |
-| Tamaño `tomarkdown-mcp.exe` (onedir) | **13.9 MB** |
+| RAM pico (proceso, una conversión pptx) | **~130 MB** |
+| Tamaño carpeta instalada (`dist/ToMarkdown/`) | **~176 MB** |
 
-#### Medidas comparativas onefile vs onedir (proyección desde spike)
+#### Comparativa onefile vs onedir
 
-| | Opción A: dos onefile | Opción B: onedir compartido |
+| | Dos onefile | Onedir compartido |
 |---|---|---|
-| **Zip portable estimado** | ~148 MB | ~77 MB |
+| **Zip portable** | ~148 MB | ~77 MB |
 | **Ahorro** | — | **~71 MB (~48%)** |
 
-La diferencia: en la opción A cada onefile bundlea Python + onnxruntime + magika
-de forma independiente. En la opción B ese payload se guarda una sola vez.
-
-**Para el instalador Inno Setup (#33):** usar `BUILD_MCP_MODE=onedir`.
+En onefile cada ejecutable bundlea Python + onnxruntime + magika de forma
+independiente. En onedir ese payload se guarda una sola vez en `_internal/`.
 
 ---
 
@@ -235,7 +234,10 @@ de forma independiente. En la opción B ese payload se guarda una sola vez.
 | `app/mcp_server.py` | Servidor JSON-RPC 2.0: handle_message, run_stdio, herramientas, seguridad |
 | `app/mcp_main.py` | Punto de entrada: argparse (--allow-dir, --version, --help), run_stdio |
 | `tests/test_mcp_server.py` | Suite de tests: protocolo, seguridad de rutas, paginación, caché |
-| `build.spec` | Segundo EXE de consola con magika + onnxruntime + CONVERTER_IMPORTS |
+| `tests/test_mcp_smoke.py` | Tests de mcp_smoke.py: timeout, basura, respuestas faltantes |
+| `build.spec` | Segundo EXE de consola con magika + onnxruntime + CONVERTER_IMPORTS; onedir |
+| `scripts/mcp_smoke.py` | Smoke test del exe empaquetado: initialize, tools/list, conversión real, rechazo |
+| `packaging/windows/installer.iss` | Instalador Inno Setup: carpeta onedir, ForceCloseApplications, InstallDelete |
 
 ---
 
@@ -284,8 +286,16 @@ La herramienta respondió bien. Estos son los primeros 5 de los 17 formatos:
 
 ---
 
-## Próximos pasos
+## Instalador y CI (#33)
 
-| Tarea | Qué hacer |
-|---|---|
-| **#33** | Instalador + CI: usar `BUILD_MCP_MODE=onedir` en `build.yml`. Actualizar `packaging/windows/installer.iss` para instalar la carpeta `dist/ToMarkdown/` completa. Agregar el portable como zip de esa carpeta. |
+El instalador Inno Setup (`packaging/windows/installer.iss`) instala la carpeta
+`dist/ToMarkdown/` completa. El portable es un zip de esa misma carpeta (con
+`ToMarkdown/` como raíz).
+
+`build.yml` verifica el bundle en dos pasos:
+1. `--self-check` sobre `dist/ToMarkdown/ToMarkdown.exe` (prueba la app)
+2. `mcp_smoke.py` sobre `dist/ToMarkdown/tomarkdown-mcp.exe` (prueba el servidor)
+
+Además prueba el instalador en el runner: upgrade desde v0.4.0, reinstalación
+con el servidor abierto, smoke + --self-check sobre la instalación real, y
+desinstalación.
