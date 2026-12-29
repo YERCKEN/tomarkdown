@@ -21,6 +21,7 @@ la cola convertirse uno por uno y guardas los `.md` donde quieras.
 
 - [Formatos soportados](#formatos-soportados)
 - [Instalación](#instalación)
+- [Usar con una IA (servidor MCP)](#usar-con-una-ia-servidor-mcp)
 - [Cómo funciona](#cómo-funciona)
 - [Desarrollo](#desarrollo)
 - [Empaquetado](#empaquetado)
@@ -106,6 +107,21 @@ con código 0 si todo está bien.
 
 En Windows el ejecutable es de tipo ventana y no escribe en consola: ahí solo
 cuenta el código de salida (`echo $LASTEXITCODE`).
+
+---
+
+## Usar con una IA (servidor MCP)
+
+Desde v0.4.0 (solo Windows), ToMarkdown incluye un servidor MCP
+(`tomarkdown-mcp.exe`) que permite a una IA como Claude pedir conversiones
+directamente desde la conversación, sin que tengas que abrir la app.
+
+> [!NOTE]
+> La conversión ocurre en tu máquina, sin internet. Pero el Markdown resultante
+> llega a la IA que lo pidió, que puede estar en la nube.
+
+El paso a paso para conectarlo a Claude Desktop, Claude Code u otro cliente
+está en [Conectar ToMarkdown a una IA](docs/guias/mcp.md).
 
 ---
 
@@ -249,6 +265,8 @@ app/
 ├── zip_converter.py # .zip con límites y fallos aislados por archivo
 ├── queue_runner.py  # hilo serial y emisión de eventos
 ├── api.py           # superficie expuesta al JavaScript
+├── mcp_server.py    # servidor MCP: protocolo JSON-RPC, herramientas, seguridad
+├── mcp_main.py      # punto de entrada del servidor MCP
 └── main.py          # ventana, arranque y --self-check
 tests/               # pytest: un test_<módulo>.py por módulo de app/
 web/

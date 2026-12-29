@@ -12,14 +12,13 @@ WebView nativo y le expone una clase.
 graph TD;
     HTML["index.html + app.js"] -->|"pywebview.api.*"| API["Api"];
     API --> RUNNER["QueueRunner"];
-    API --> CFG["config"];
-    API --> SET["settings"];
-    API --> CLIP["clipboard"];
     RUNNER --> CONV["converter"];
     CONV --> MD["markitdown"];
     RUNNER -.->|"run_js"| HTML;
     MAIN["main"] --> API;
     MAIN --> WIN["pywebview.Window"];
+    MCP["mcp_server + mcp_main"] --> CONV;
+    CLIENT["cliente IA"] -->|"stdio MCP"| MCP;
 ```
 
 | Módulo | Responsabilidad |
@@ -31,6 +30,8 @@ graph TD;
 | `app/api.py` | Superficie expuesta al JavaScript. Dueña del estado de la cola. |
 | `app/settings.py` | Preferencias mínimas en disco (`settings.json`). Hoy: la última carpeta de guardado. |
 | `app/clipboard.py` | Lee el portapapeles nativo del SO (`pyobjc` en macOS, `pywin32` en Windows) para pegar archivos con `Cmd+V`/`Ctrl+V`. pywebview no expone esto. |
+| `app/mcp_server.py` | Servidor JSON-RPC 2.0: protocolo MCP, herramientas `convert_file` y `list_supported_formats`, seguridad de rutas. |
+| `app/mcp_main.py` | Punto de entrada del servidor MCP: argparse, `--allow-dir`, arranque de `run_stdio`. |
 | `app/main.py` | Crea la ventana, enlaza el arrastre nativo y ofrece `--self-check`. |
 
 > [!IMPORTANT]
@@ -120,4 +121,4 @@ actualiza **solo** por eventos. En el front, todo vive en un único objeto
 
 ---
 
-Anterior: [Índice](../index.md) · Siguiente: [Contrato de la API](contrato-api.md)
+Anterior: [Índice](../index.md) · Siguiente: [Contrato de la API](contrato-api.md) · [Servidor MCP](mcp.md)
