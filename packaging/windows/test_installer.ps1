@@ -23,6 +23,19 @@ function Invoke-Checked([string] $What, [string] $File, [string] $Arguments, [in
   Write-Host "OK  $What"
 }
 
+# Con stdin conectado, como lo deja un cliente MCP: si no, ve EOF y sale solo.
+# Comparte consola con este script a propósito: cerrar el servidor no debe
+# cerrar la terminal del cliente.
+function Start-Server {
+  $info = [Diagnostics.ProcessStartInfo]::new((Join-Path $dir "tomarkdown-mcp.exe"), "--allow-dir `"$Samples`"")
+  $info.UseShellExecute = $false
+  $info.RedirectStandardInput = $true
+  $server = [Diagnostics.Process]::Start($info)
+  Start-Sleep -Seconds 3
+  if ($server.HasExited) { throw "El servidor se cerró antes de la prueba" }
+  return $server
+}
+
 # --- Actualización desde v0.4.0 (un solo .exe) ---
 gh release download v0.4.0 --repo YERCKEN/tomarkdown --dir $old --pattern "ToMarkdown-Setup-0.4.0.exe" --pattern "SHA256SUMS"
 if ($LASTEXITCODE -ne 0) { throw "No se pudo descargar v0.4.0" }
@@ -37,13 +50,7 @@ Invoke-Checked "actualizar desde v0.4.0" $Installer $setupArgs
 # --- Reinstalar con el servidor abierto y restos de una versión anterior ---
 $stale = Join-Path $dir "_internal\resto-de-otra-version.dll"
 Set-Content $stale "x"
-$info = [Diagnostics.ProcessStartInfo]::new((Join-Path $dir "tomarkdown-mcp.exe"), "--allow-dir `"$Samples`"")
-$info.UseShellExecute = $false
-# Con stdin conectado, como lo deja un cliente MCP: si no, el servidor ve EOF y sale solo.
-$info.RedirectStandardInput = $true
-$server = [Diagnostics.Process]::Start($info)
-Start-Sleep -Seconds 3
-if ($server.HasExited) { throw "El servidor se cerró antes de la prueba" }
+$server = Start-Server
 Invoke-Checked "reinstalar con el servidor abierto" $Installer $setupArgs
 if (-not $server.WaitForExit(5000)) { $server.Kill(); throw "El instalador no cerró el servidor" }
 if (Test-Path $stale) { throw "Quedaron archivos viejos en _internal" }
@@ -53,7 +60,8 @@ uv run python scripts/mcp_smoke.py (Join-Path $dir "tomarkdown-mcp.exe") $Sample
 if ($LASTEXITCODE -ne 0) { throw "mcp_smoke falló sobre lo instalado" }
 Invoke-Checked "self-check de lo instalado" (Join-Path $dir "ToMarkdown.exe") "--self-check `"$Samples`""
 
-# --- Desinstalar ---
+# --- Desinstalar, también con el servidor abierto ---
+$server = Start-Server
 Invoke-Checked "desinstalar" (Join-Path $dir "unins000.exe") "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
 # El desinstalador termina en una copia temporal, después de salir el proceso.
 for ($i = 0; (Test-Path (Join-Path $dir "_internal")) -and $i -lt 30; $i++) { Start-Sleep -Seconds 1 }

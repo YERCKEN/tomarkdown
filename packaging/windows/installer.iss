@@ -15,8 +15,7 @@
 ; unico, sin _internal):
 ;   - [InstallDelete] borra {app}\_internal antes de instalar, eliminando restos
 ;     de versiones onedir anteriores sin tocar {app}\ entero.
-;   - CloseApplications=force cierra forzosamente tomarkdown-mcp.exe si un cliente
-;     MCP lo tiene abierto (proceso de consola, RestartManager no siempre lo cierra).
+;   - [Code] detiene tomarkdown-mcp.exe si un cliente MCP lo tiene abierto.
 ;   - El desinstalador incluye ToMarkdown.exe, tomarkdown-mcp.exe y _internal\.
 
 #ifndef AppVersion
@@ -49,10 +48,6 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
-; tomarkdown-mcp.exe es un proceso de consola sin ventana; RestartManager puede
-; no lograr cerrarlo cuando un cliente MCP lo tiene abierto. El valor `force`
-; lo cierra igualmente antes de que [InstallDelete] y [Files] modifiquen los binarios.
-CloseApplications=force
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
@@ -77,3 +72,36 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// Detiene solo el servidor MCP de esta carpeta: abierto por un cliente, bloquea
+// los archivos. No se deja en manos de RestartManager (CloseApplications) porque
+// a un proceso de consola le manda Ctrl+C, que llega a toda la consola: puede
+// cerrar la terminal del cliente, y además tarda 30 s.
+procedure StopMcpServer;
+var
+  ResultCode: Integer;
+  ExePath: String;
+begin
+  ExePath := ExpandConstant('{app}\{#AppMcpExeName}');
+  if not FileExists(ExePath) then
+    Exit;
+  StringChangeEx(ExePath, '''', '''''', True);
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -Command "Get-Process tomarkdown-mcp -ErrorAction SilentlyContinue' +
+    ' | Where-Object { $_.Path -eq ''' + ExePath + ''' }' +
+    ' | Stop-Process -Force -PassThru | Wait-Process -Timeout 10"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopMcpServer;
+  Result := '';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    StopMcpServer;
+end;
