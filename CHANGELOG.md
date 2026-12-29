@@ -9,6 +9,18 @@ líneas pasan a una sección con número y fecha.
 
 ## [Unreleased]
 
+### Added
+
+- «Conectar a una IA»: botón **Copiar para otra persona**, con instrucciones que
+  no llevan las rutas de tu equipo.
+
+### Changed
+
+- Si el agente no encuentra ToMarkdown, lo busca donde se instaló y, si no,
+  pregunta dónde está antes de pedir que lo instales. Sirve para el portable.
+- El comando y la configuración para hacerlo a mano se pueden copiar solo después
+  de elegir la carpeta: antes llevaban una de ejemplo.
+
 ## [0.6.0] - 2026-12-28
 
 Conectar ToMarkdown a una IA, ahora desde la propia app. Probada en Windows 11.

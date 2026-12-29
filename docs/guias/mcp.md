@@ -29,8 +29,10 @@ La conversión se hace **en tu máquina y sin internet**. Pero el texto converti
    terminal de tu equipo, como Claude Code.
 3. Abre una sesión nueva y [pruébalo](#3-pruébalo).
 
-Si no eliges carpeta, las instrucciones no llevan ninguna y el agente la pregunta:
-así las puedes compartir con otra persona. Para hacerlo a mano, sigue leyendo.
+Si no eliges carpeta, el agente te la pregunta. Para pasárselas a alguien, usa
+**Copiar para otra persona**: no llevan las rutas de tu equipo, y su agente busca
+ToMarkdown en el suyo. Si después mueves la carpeta del portable, repite estos
+pasos. Para hacerlo a mano, sigue leyendo.
 
 ---
 
