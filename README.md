@@ -270,15 +270,17 @@ uv run pyinstaller --noconfirm build.spec
 | Plataforma | Modo | Salida |
 |---|---|---|
 | macOS | one folder dentro de un `.app` | `dist/ToMarkdown.app` |
-| Windows | one file | `dist/ToMarkdown.exe` |
+| Windows | one folder | `dist/ToMarkdown/` (con `ToMarkdown.exe`, `tomarkdown-mcp.exe` y `_internal/`) |
 
 Para reemplazar el icono por defecto de PyInstaller por uno propio, ver
 [Cambiar el icono de la app](docs/guias/cambiar-el-icono.md).
 
-Para el release, [`build.yml`](.github/workflows/build.yml) empaqueta el
-`.exe` en un instalador de Inno Setup
-([`packaging/windows/installer.iss`](packaging/windows/installer.iss)),
-más un zip portable del `.exe`. Se dispara al **mergear a `main`** (`develop` es
+Para el release, [`build.yml`](.github/workflows/build.yml) empaqueta la carpeta
+`dist/ToMarkdown/` en un instalador de Inno Setup
+([`packaging/windows/installer.iss`](packaging/windows/installer.iss))
+y en un zip portable. El zip contiene una carpeta `ToMarkdown/` con los dos
+ejecutables y `_internal/` al lado; los `.exe` necesitan `_internal/` en la misma
+carpeta para funcionar. Se dispara al **mergear a `main`** (`develop` es
 integración, `main` producción): el workflow lee `__version__`, y si no existe el
 tag lo crea y publica. El paso a paso está en
 [Publicar y verificar un release](docs/guias/verificar-el-release.md).

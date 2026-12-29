@@ -81,7 +81,7 @@ def file_dialog_filter() -> tuple[str, ...]:
 def base_path() -> Path:
     """Raiz desde la que se resuelven los recursos.
 
-    Bajo PyInstaller (onefile y onedir) los datos viven en `sys._MEIPASS`.
+    Bajo PyInstaller (onedir) los datos viven en `sys._MEIPASS`.
     En desarrollo, en la raiz del repo.
     """
     if getattr(sys, "frozen", False):

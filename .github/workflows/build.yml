@@ -105,7 +105,13 @@ jobs:
         if: runner.os == 'Windows'
         env:
           SAMPLES_DIR: ${{ runner.temp }}/samples
-        run: ./dist/ToMarkdown.exe --self-check "$env:SAMPLES_DIR"
+        run: ./dist/ToMarkdown/ToMarkdown.exe --self-check "$env:SAMPLES_DIR"
+
+      - name: Verificar servidor MCP (Windows)
+        if: runner.os == 'Windows'
+        env:
+          SAMPLES_DIR: ${{ runner.temp }}/samples
+        run: uv run python scripts/mcp_smoke.py dist/ToMarkdown/tomarkdown-mcp.exe "$env:SAMPLES_DIR"
 
       # macOS: un .dmg con alias a /Applications es lo que se espera para
       # instalar; el .app suelto dentro de un zip se descarta. Se arma con
@@ -122,13 +128,17 @@ jobs:
           ln -s /Applications "$staging/Applications"
           hdiutil create -volname "ToMarkdown" -srcfolder "$staging" -ov -format UDZO "$dmg"
 
-      # Windows: el .exe onefile como portable (en zip) y, aparte, un instalador
-      # de Inno Setup (Program Files, menú inicio, desinstalador).
+      # Windows: la carpeta onedir como portable (zip con raíz ToMarkdown/) y,
+      # aparte, un instalador de Inno Setup (Program Files, menú inicio, desinstalador).
+      # La misma carpeta dist/ToMarkdown/ sirve para los dos; no se compila dos veces.
+      # Al extraer el zip el usuario obtiene ToMarkdown/ToMarkdown.exe y
+      # ToMarkdown/tomarkdown-mcp.exe con _internal/ al lado; los .exe necesitan
+      # _internal/ en la misma carpeta para funcionar.
       - name: Comprimir portable (Windows)
         if: runner.os == 'Windows'
         env:
           VERSION: ${{ needs.check.outputs.version }}
-        run: Compress-Archive -Path dist/ToMarkdown.exe -DestinationPath "ToMarkdown-$($env:VERSION)-portable.zip"
+        run: Compress-Archive -Path dist/ToMarkdown -DestinationPath "ToMarkdown-$($env:VERSION)-portable.zip"
 
       - name: Instalador (Windows)
         if: runner.os == 'Windows'
@@ -145,9 +155,95 @@ jobs:
           # todos los assets del release quedan planos.
           Move-Item dist\ToMarkdown-Setup-*.exe .
 
+      # Prueba de instalador: upgrade desde v0.4.0, reinstalación con servidor
+      # abierto (ForceCloseApplications), smoke test y --self-check sobre la
+      # instalación real, y desinstalación. No ejecuta la GUI de la app.
+      - name: Prueba de instalador (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          INSTALL_DIR: ${{ runner.temp }}\ToMarkdownTest
+          SAMPLES_DIR: ${{ runner.temp }}/samples
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = (Get-ChildItem "ToMarkdown-Setup-*.exe" | Select-Object -First 1).FullName
+
+          # === Upgrade desde v0.4.0 (onefile -> onedir) ===
+          $v040_installer = "$env:RUNNER_TEMP\ToMarkdown-Setup-0.4.0.exe"
+          $v040_sums     = "$env:RUNNER_TEMP\SHA256SUMS-040"
+          gh release download "v0.4.0" --repo YERCKEN/tomarkdown `
+            --pattern "ToMarkdown-Setup-0.4.0.exe" --output "$v040_installer"
+          gh release download "v0.4.0" --repo YERCKEN/tomarkdown `
+            --pattern "SHA256SUMS" --output "$v040_sums"
+
+          # Verificar SHA256 del Setup 0.4.0 con Get-FileHash
+          $expected_line = Get-Content "$v040_sums" | Where-Object { $_ -match "ToMarkdown-Setup-0\.4\.0\.exe" }
+          if (-not $expected_line) { Write-Error "SHA256SUMS v0.4.0 no contiene el setup"; exit 1 }
+          $expected_hash = ($expected_line.Trim() -split '\s+')[0].ToUpper()
+          $actual_hash   = (Get-FileHash "$v040_installer" -Algorithm SHA256).Hash
+          if ($expected_hash -ne $actual_hash) {
+            Write-Error "SHA256 de v0.4.0 no coincide: esperado $expected_hash, obtenido $actual_hash"
+            exit 1
+          }
+          Write-Host "v0.4.0 SHA256: OK"
+
+          # Instalar v0.4.0
+          $p = Start-Process -FilePath "$v040_installer" `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$env:INSTALL_DIR" `
+            -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error "v0.4.0 instalador timeout"; exit 1 }
+          if ($p.ExitCode -ne 0) { Write-Error "v0.4.0 instalación falló ($($p.ExitCode))"; exit 1 }
+          if (-not (Test-Path "$env:INSTALL_DIR\ToMarkdown.exe")) {
+            Write-Error "v0.4.0 no instaló ToMarkdown.exe"; exit 1
+          }
+          Write-Host "v0.4.0 instalado: OK"
+
+          # Actualizar a la nueva versión (onefile -> onedir)
+          $p = Start-Process -FilePath "$installer" `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$env:INSTALL_DIR" `
+            -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error "Upgrade timeout"; exit 1 }
+          if ($p.ExitCode -ne 0) { Write-Error "Upgrade desde v0.4.0 falló ($($p.ExitCode))"; exit 1 }
+          if (-not (Test-Path "$env:INSTALL_DIR\tomarkdown-mcp.exe")) {
+            Write-Error "tomarkdown-mcp.exe falta tras el upgrade"; exit 1
+          }
+          Write-Host "Upgrade desde v0.4.0: OK"
+
+          # === Reinstalación con servidor abierto (prueba de ForceCloseApplications) ===
+          $server = Start-Process -FilePath "$env:INSTALL_DIR\tomarkdown-mcp.exe" `
+            -ArgumentList "--allow-dir", "$env:INSTALL_DIR" -PassThru
+          Start-Sleep -Seconds 3
+
+          $p = Start-Process -FilePath "$installer" `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$env:INSTALL_DIR" `
+            -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error "Reinstalación timeout"; exit 1 }
+          if ($p.ExitCode -ne 0) {
+            Write-Error "Reinstalación con servidor abierto falló ($($p.ExitCode))"; exit 1
+          }
+          Write-Host "Reinstalación con servidor abierto: OK"
+
+          # === Verificar instalación: smoke test MCP y --self-check ===
+          uv run python scripts/mcp_smoke.py "$env:INSTALL_DIR\tomarkdown-mcp.exe" "$env:SAMPLES_DIR"
+          if ($LASTEXITCODE -ne 0) { Write-Error "mcp_smoke falló sobre la instalación"; exit 1 }
+
+          & "$env:INSTALL_DIR\ToMarkdown.exe" --self-check "$env:SAMPLES_DIR"
+          if ($LASTEXITCODE -ne 0) { Write-Error "--self-check falló sobre la instalación"; exit 1 }
+
+          Write-Host "Verificación sobre instalación: OK"
+
+          # === Desinstalar ===
+          $p = Start-Process -FilePath "$env:INSTALL_DIR\unins000.exe" `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Warning "Desinstalador timeout" }
+          elseif ($p.ExitCode -ne 0) { Write-Warning "Desinstalación salió con código $($p.ExitCode)" }
+          Write-Host "Desinstalación: OK"
+
       # SHA256 de cada archivo del release. Usa Get-FileHash para que la
-      # verificación no requiera herramientas externas en Windows. Se expande
-      # automáticamente si hay más ejecutables (tanda 2: servidor MCP).
+      # verificación no requiera herramientas externas en Windows.
       - name: Calcular SHA256SUMS (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
