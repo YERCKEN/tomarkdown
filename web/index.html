@@ -343,7 +343,7 @@
           <h3 class="font-display text-[12px] font-medium tracking-wide text-ink-dim uppercase">1. Elige qué puede leer</h3>
           <p class="text-[13px] leading-relaxed text-ink-muted">
             La IA solo verá los archivos de esta carpeta. Si no eliges ninguna, el agente te la
-            preguntará; así también puedes compartir las instrucciones con otra persona.
+            preguntará.
           </p>
           <div class="flex items-center gap-3">
             <button
@@ -369,15 +369,31 @@
             Sirve cualquiera que pueda usar la terminal de tu equipo, como
             <span class="text-ink">Claude Code</span>.
           </p>
-          <button
-            id="btn-connect-copy"
-            type="button"
-            class="btn btn-primary self-start"
-            data-icon="clipboard"
-            data-copy="connect-prompt"
-          >
-            <span>Copiar instrucciones</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="btn-connect-copy"
+              type="button"
+              class="btn btn-primary"
+              data-icon="clipboard"
+              data-copy="connect-prompt"
+            >
+              <span>Copiar instrucciones</span>
+            </button>
+            <button
+              id="btn-connect-share"
+              type="button"
+              class="btn btn-ghost"
+              data-icon="clipboard"
+              data-copy="connect-share"
+            >
+              <span>Copiar para otra persona</span>
+            </button>
+          </div>
+          <p class="text-[12px] leading-relaxed text-ink-dim">
+            «Para otra persona» no lleva las rutas de tu equipo: su agente buscará ToMarkdown en el
+            suyo.
+          </p>
+          <pre id="connect-share" class="code-block code-block--tall" hidden></pre>
           <pre id="connect-prompt" class="code-block code-block--tall" tabindex="0"></pre>
         </section>
 
@@ -392,6 +408,9 @@
         <details class="connect-manual">
           <summary class="link-quiet">Prefiero hacerlo a mano</summary>
           <div class="mt-3 flex flex-col gap-4">
+            <p id="connect-manual-hint" class="text-[12.5px] leading-relaxed text-primary">
+              Elige antes una carpeta en el paso 1: el comando la necesita.
+            </p>
             <div class="flex flex-col gap-2">
               <div class="flex items-center justify-between gap-3">
                 <h4 class="text-[13px] font-medium text-ink">Claude Code: ejecuta en la terminal</h4>

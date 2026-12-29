@@ -18,7 +18,7 @@ y la resuelve como promesa.
 | `clipboard_has_files()` | `bool` | Peek barato: si el portapapeles tiene archivos ahora mismo, sin extraer las rutas. Lo usa el front para mostrar el hint del atajo, sondeando cada pocos cientos de ms. |
 | `add_paths(paths)` | `list[FileEntry]` | Recibe rutas absolutas, descarta duplicados, carpetas y formatos no soportados, y devuelve **solo las aceptadas**. |
 | `get_supported_extensions()` | `list[str]` | La lista viva de extensiones. El front la usa para el estado vacío y para el mensaje de rechazo. |
-| `get_mcp_setup()` | `dict` | Textos de la pantalla «Conectar a una IA», armados en `app/mcp_setup.py`: `{"included", "folder", "prompt", "command", "config"}`. `included` dice si esta copia trae `tomarkdown-mcp`; `folder` viene vacío. |
+| `get_mcp_setup()` | `dict` | Textos de la pantalla «Conectar a una IA», armados en `app/mcp_setup.py`: `{"included", "folder", "prompt", "share_prompt", "command", "config"}`. `share_prompt` no lleva rutas de este equipo. `included` dice si esta copia trae `tomarkdown-mcp`; `folder` viene vacío. |
 | `pick_mcp_folder()` | `dict \| null` | Pide la carpeta que leerá la IA. Devuelve lo mismo que `get_mcp_setup()` con esa carpeta, `{"error"}` si no sirve (red o disco entero), o `null` si se canceló. |
 | `get_app_info()` | `dict` | `{"name", "version"}` desde `app/config.py`. Lo usa la pantalla «Qué hace ToMarkdown». |
 
