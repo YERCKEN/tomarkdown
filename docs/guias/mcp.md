@@ -22,6 +22,18 @@ La conversión se hace **en tu máquina y sin internet**. Pero el texto converti
 
 ---
 
+## La forma rápida: que lo haga un agente
+
+1. En ToMarkdown, abre **Conectar a una IA** y elige la carpeta que podrá leer.
+2. Pulsa **Copiar instrucciones** y pégalas en un agente que pueda usar la
+   terminal de tu equipo, como Claude Code.
+3. Abre una sesión nueva y [pruébalo](#3-pruébalo).
+
+Si no eliges carpeta, las instrucciones no llevan ninguna y el agente la pregunta:
+así las puedes compartir con otra persona. Para hacerlo a mano, sigue leyendo.
+
+---
+
 ## 1. Ubica el ejecutable y elige una carpeta
 
 | Instalación | Ruta del servidor |

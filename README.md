@@ -125,7 +125,8 @@ directamente desde la conversación, sin que tengas que abrir la app.
 > La conversión ocurre en tu máquina, sin internet. Pero el Markdown resultante
 > llega a la IA que lo pidió, que puede estar en la nube.
 
-El paso a paso para conectarlo a Claude Desktop, Claude Code u otro cliente
+Lo más fácil es el botón **Conectar a una IA** de la app: copia unas instrucciones,
+se las pegas a un agente y él hace la instalación. El paso a paso para Claude Desktop, Claude Code u otro cliente
 está en [Conectar ToMarkdown a una IA](docs/guias/mcp.md).
 
 ---
@@ -272,6 +273,7 @@ app/
 ├── api.py           # superficie expuesta al JavaScript
 ├── mcp_server.py    # servidor MCP: protocolo JSON-RPC, herramientas, seguridad
 ├── mcp_main.py      # punto de entrada del servidor MCP
+├── mcp_setup.py     # instrucciones para conectarlo a un cliente
 └── main.py          # ventana, arranque y --self-check
 tests/               # pytest: un test_<módulo>.py por módulo de app/
 web/

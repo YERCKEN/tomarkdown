@@ -9,6 +9,16 @@ líneas pasan a una sección con número y fecha.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+Conectar ToMarkdown a una IA, ahora desde la propia app. Probada en Windows 11.
+
+### Added
+
+- Pantalla **«Conectar a una IA»**: eliges la carpeta y copias unas instrucciones
+  para que un agente, como Claude Code, conecte el servidor MCP por ti. También
+  trae el comando y la configuración para hacerlo a mano.
+
 ## [0.5.0] - 2026-12-28
 
 ToMarkdown se conecta a Claude y a otras IA. Probada en Windows 11.
@@ -214,7 +224,8 @@ Primera versión publicada.
 - El binario de macOS es solo para Apple Silicon.
 - Ni el `.app` ni el `.exe` están firmados con una cuenta de desarrollador.
 
-[Unreleased]: https://github.com/YERCKEN/tomarkdown/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/YERCKEN/tomarkdown/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/YERCKEN/tomarkdown/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/YERCKEN/tomarkdown/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/YERCKEN/tomarkdown/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/YERCKEN/tomarkdown/compare/v0.2.0...v0.3.0

@@ -32,6 +32,7 @@ graph TD;
 | `app/clipboard.py` | Lee el portapapeles nativo del SO (`pyobjc` en macOS, `pywin32` en Windows) para pegar archivos con `Cmd+V`/`Ctrl+V`. pywebview no expone esto. |
 | `app/mcp_server.py` | Servidor JSON-RPC 2.0: protocolo MCP, herramientas `convert_file` y `list_supported_formats`, seguridad de rutas. |
 | `app/mcp_main.py` | Punto de entrada del servidor MCP: argparse, `--allow-dir`, arranque de `run_stdio`. |
+| `app/mcp_setup.py` | Textos de la pantalla «Conectar a una IA»: el prompt para un agente, el comando y el JSON. Solo genera texto, no toca la configuración de ningún cliente. |
 | `app/main.py` | Crea la ventana, enlaza el arrastre nativo y ofrece `--self-check`. |
 
 > [!IMPORTANT]
