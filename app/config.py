@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 APP_NAME = "ToMarkdown"
 APP_ID = "com.yercken.tomarkdown"
@@ -81,7 +81,7 @@ def file_dialog_filter() -> tuple[str, ...]:
 def base_path() -> Path:
     """Raiz desde la que se resuelven los recursos.
 
-    Bajo PyInstaller (onefile y onedir) los datos viven en `sys._MEIPASS`.
+    Bajo PyInstaller (onedir) los datos viven en `sys._MEIPASS`.
     En desarrollo, en la raiz del repo.
     """
     if getattr(sys, "frozen", False):

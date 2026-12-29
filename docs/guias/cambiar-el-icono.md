@@ -8,8 +8,8 @@ y `assets/icon.ico`. Esta guía explica cómo cambiarlo o regenerarlo.
 
 ## Antes de empezar
 
-El icono propio **solo aplica al binario empaquetado** (`dist/ToMarkdown.app` y
-`dist/ToMarkdown.exe`).
+El icono propio **solo aplica al binario empaquetado** (`dist/ToMarkdown.app` en
+macOS, `dist/ToMarkdown/ToMarkdown.exe` en Windows).
 
 Corriendo desde el código (`uv run python -m app.main` o F5 en VSCode) la app se
 ejecuta bajo el intérprete de Python, así que el sistema la identifica como
@@ -27,7 +27,7 @@ graph LR;
     ICO --> SPEC;
     SPEC --> PI["PyInstaller"];
     PI --> APP["dist/ToMarkdown.app"];
-    PI --> EXE["dist/ToMarkdown.exe"];
+    PI --> DIR["dist/ToMarkdown/<br/>ToMarkdown.exe"];
 ```
 
 ---
@@ -107,8 +107,8 @@ Windows). En macOS también escribe `CFBundleIconFile` en el `Info.plist`.
 ## 3. Verificar
 
 - **macOS**: revisar `dist/ToMarkdown.app` en el Finder.
-- **Windows**: revisar `dist/ToMarkdown.exe` en el Explorador. La barra de título
-  de la ventana toma el mismo icono.
+- **Windows**: revisar `dist/ToMarkdown/ToMarkdown.exe` en el Explorador. La barra
+  de título de la ventana toma el mismo icono.
 
 ---
 

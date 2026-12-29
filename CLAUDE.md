@@ -76,23 +76,28 @@ uv run pyinstaller --noconfirm build.spec
 ```
 
 macOS → `dist/ToMarkdown.app` (onedir dentro de un `.app`). Windows →
-`dist/ToMarkdown.exe` (onefile). PyInstaller no hace cross-compile: cada binario
-sale de su plataforma. La matriz de `build.yml` hoy solo tiene `windows-latest`
+`dist/ToMarkdown/` (onedir): `ToMarkdown.exe`, `tomarkdown-mcp.exe` y `_internal/`
+compartido. PyInstaller no hace cross-compile: cada binario sale de su plataforma.
+La matriz de `build.yml` hoy solo tiene `windows-latest`
 (ver [Plataformas](#plataformas-foco-en-windows)); los pasos de macOS se conservan
 para poder reactivarlo.
 
 **Modelo de ramas:** `develop` es integración, `main` es producción (lo que hay
 en `main` **es** el último release). El release se dispara al **mergear a
 `main`**: `build.yml` lee `__version__` de `config.py` y, si no existe el tag
-`vX.Y.Z`, empaqueta el `.exe` en un instalador de Inno Setup (`packaging/windows/installer.iss`)
-más un zip portable, crea el tag y publica el release con las notas de la
-sección `[X.Y.Z]` del `CHANGELOG`. `main` está protegida: solo entra por PR.
+`vX.Y.Z`, empaqueta la carpeta `dist/ToMarkdown/` en un instalador de Inno Setup
+(`packaging/windows/installer.iss`) y en un zip portable, crea el tag y publica
+el release con las notas de la sección `[X.Y.Z]` del `CHANGELOG`. `main` está
+protegida: solo entra por PR.
 Paso a paso en [`docs/guias/verificar-el-release.md`](docs/guias/verificar-el-release.md).
 
 ### Verificar un bundle
 
 ```bash
+# macOS
 /Applications/ToMarkdown.app/Contents/MacOS/ToMarkdown --self-check [archivo | carpeta ...]
+# Windows (onedir)
+dist\ToMarkdown\ToMarkdown.exe --self-check [archivo | carpeta ...]
 ```
 
 Sin abrir la ventana: importa `CONVERTER_IMPORTS` y convierte. Sin argumentos usa
@@ -122,13 +127,17 @@ web/ (index.html + app.js)  --pywebview.api.metodo()-->  app/api.py (clase Api)
 | `app/api.py` | Superficie expuesta al JS. Dueña del estado de la cola. |
 | `app/settings.py` | Preferencias mínimas en disco (`settings.json`, dir de config del SO). Hoy solo la última carpeta de guardado. Toda lectura tolera archivo ausente/corrupto; escribir nunca rompe el guardado. |
 | `app/clipboard.py` | Lee el portapapeles nativo del SO para pegar archivos con `Cmd+V`/`Ctrl+V`. pywebview no expone esto: usa `pyobjc` en macOS y `pywin32` en Windows (dependencias condicionadas por plataforma en `pyproject.toml`). Cualquier fallo nativo devuelve vacío/`False`, nunca propaga. |
+| `app/mcp_server.py` | Servidor JSON-RPC 2.0: protocolo MCP stdio, herramientas `convert_file` y `list_supported_formats`, seguridad de rutas. Binario de consola separado (`console=True` en `build.spec`). |
+| `app/mcp_main.py` | Punto de entrada del servidor MCP: argparse (`--allow-dir`, `--version`), validación de rutas y arranque de `run_stdio()`. |
 | `app/main.py` | Crea la ventana, enlaza el drop nativo, ofrece `--self-check`. |
 
 El **contrato completo** (métodos de `Api`, eventos, forma de `FileEntry`) está
 en [`docs/arquitectura/contrato-api.md`](docs/arquitectura/contrato-api.md).
 La arquitectura y el modelo de hilos, en
-[`docs/arquitectura/overview.md`](docs/arquitectura/overview.md). Esos dos son
-la referencia vigente.
+[`docs/arquitectura/overview.md`](docs/arquitectura/overview.md). El servidor
+MCP (protocolo, herramientas, seguridad), en
+[`docs/arquitectura/mcp.md`](docs/arquitectura/mcp.md). Esos son la referencia
+vigente.
 
 ### Modelo de hilos
 

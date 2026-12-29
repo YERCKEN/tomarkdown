@@ -98,8 +98,8 @@ def test_extension_ignora_mayusculas():
 
 ```bash
 uv run python -m app.main --self-check
-# o, sobre un bundle ya construido:
-./dist/ToMarkdown.exe --self-check [archivo | carpeta ...]
+# o, sobre un bundle ya construido (Windows onedir):
+./dist/ToMarkdown/ToMarkdown.exe --self-check [archivo | carpeta ...]
 ```
 
 Sin abrir la ventana, hace dos cosas:
@@ -119,10 +119,11 @@ formato pesado (`pdf`, `docx`, `xlsx`, `xls`, `pptx`, …); CI genera esa carpet
 y corre `--self-check` del binario contra ella.
 
 En Windows el ejecutable es de tipo ventana y no escribe en consola: ahí solo
-cuenta el código de salida.
+cuenta el código de salida. Con una llamada directa PowerShell puede no esperarlo,
+y `$LASTEXITCODE` queda sin valor; hay que usar `-Wait`:
 
-```bash
-echo $LASTEXITCODE   # PowerShell
+```powershell
+(Start-Process dist\ToMarkdown\ToMarkdown.exe "--self-check" -Wait -PassThru).ExitCode
 ```
 
 ---

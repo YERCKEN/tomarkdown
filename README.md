@@ -21,6 +21,7 @@ la cola convertirse uno por uno y guardas los `.md` donde quieras.
 
 - [Formatos soportados](#formatos-soportados)
 - [Instalación](#instalación)
+- [Usar con una IA (servidor MCP)](#usar-con-una-ia-servidor-mcp)
 - [Cómo funciona](#cómo-funciona)
 - [Desarrollo](#desarrollo)
 - [Empaquetado](#empaquetado)
@@ -85,7 +86,8 @@ lo bloquea: **clic derecho → Abrir → Abrir**, o
 - **Instalador** (`ToMarkdown-Setup-x.y.z.exe`): instala en Archivos de
   programa, agrega acceso en el menú inicio y un desinstalador.
 - **Portable** (`ToMarkdown-x.y.z-portable.zip`): descomprime y ejecuta
-  `ToMarkdown.exe`, sin instalar nada.
+  `ToMarkdown\ToMarkdown.exe`, sin instalar nada. El `.exe` necesita la carpeta
+  `_internal` a su lado: mueve la carpeta entera, no el archivo suelto.
 
 Al ser un binario sin firmar, SmartScreen avisa la primera vez:
 **Más información → Ejecutar de todas formas**.
@@ -105,7 +107,26 @@ con código 0 si todo está bien.
 ```
 
 En Windows el ejecutable es de tipo ventana y no escribe en consola: ahí solo
-cuenta el código de salida (`echo $LASTEXITCODE`).
+cuenta el código de salida, y hay que pedirle a PowerShell que lo espere:
+
+```powershell
+(Start-Process "C:\Program Files\ToMarkdown\ToMarkdown.exe" "--self-check" -Wait -PassThru).ExitCode
+```
+
+---
+
+## Usar con una IA (servidor MCP)
+
+Desde v0.5.0 (solo Windows), ToMarkdown incluye un servidor MCP
+(`tomarkdown-mcp.exe`) que permite a una IA como Claude pedir conversiones
+directamente desde la conversación, sin que tengas que abrir la app.
+
+> [!NOTE]
+> La conversión ocurre en tu máquina, sin internet. Pero el Markdown resultante
+> llega a la IA que lo pidió, que puede estar en la nube.
+
+El paso a paso para conectarlo a Claude Desktop, Claude Code u otro cliente
+está en [Conectar ToMarkdown a una IA](docs/guias/mcp.md).
 
 ---
 
@@ -249,6 +270,8 @@ app/
 ├── zip_converter.py # .zip con límites y fallos aislados por archivo
 ├── queue_runner.py  # hilo serial y emisión de eventos
 ├── api.py           # superficie expuesta al JavaScript
+├── mcp_server.py    # servidor MCP: protocolo JSON-RPC, herramientas, seguridad
+├── mcp_main.py      # punto de entrada del servidor MCP
 └── main.py          # ventana, arranque y --self-check
 tests/               # pytest: un test_<módulo>.py por módulo de app/
 web/
@@ -270,15 +293,17 @@ uv run pyinstaller --noconfirm build.spec
 | Plataforma | Modo | Salida |
 |---|---|---|
 | macOS | one folder dentro de un `.app` | `dist/ToMarkdown.app` |
-| Windows | one file | `dist/ToMarkdown.exe` |
+| Windows | one folder | `dist/ToMarkdown/` (con `ToMarkdown.exe`, `tomarkdown-mcp.exe` y `_internal/`) |
 
 Para reemplazar el icono por defecto de PyInstaller por uno propio, ver
 [Cambiar el icono de la app](docs/guias/cambiar-el-icono.md).
 
-Para el release, [`build.yml`](.github/workflows/build.yml) empaqueta el
-`.exe` en un instalador de Inno Setup
-([`packaging/windows/installer.iss`](packaging/windows/installer.iss)),
-más un zip portable del `.exe`. Se dispara al **mergear a `main`** (`develop` es
+Para el release, [`build.yml`](.github/workflows/build.yml) empaqueta la carpeta
+`dist/ToMarkdown/` en un instalador de Inno Setup
+([`packaging/windows/installer.iss`](packaging/windows/installer.iss))
+y en un zip portable. El zip contiene una carpeta `ToMarkdown/` con los dos
+ejecutables y `_internal/` al lado; los `.exe` necesitan `_internal/` en la misma
+carpeta para funcionar. Se dispara al **mergear a `main`** (`develop` es
 integración, `main` producción): el workflow lee `__version__`, y si no existe el
 tag lo crea y publica. El paso a paso está en
 [Publicar y verificar un release](docs/guias/verificar-el-release.md).

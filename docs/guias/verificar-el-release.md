@@ -117,7 +117,9 @@ Ideal: Windows 11 recién instalado.
 - [ ] Desinstalar desde *Aplicaciones instaladas*: se va limpio, sin dejar la
       carpeta ni accesos.
 - [ ] Aparte, probar el portable `ToMarkdown-x.y.z-portable.zip`: descomprimir y
-      ejecutar `ToMarkdown.exe` sin instalar.
+      ejecutar `ToMarkdown\ToMarkdown.exe` sin instalar.
+- [ ] Conectar `tomarkdown-mcp.exe` a un cliente con la
+      [guía del servidor MCP](mcp.md) y convertir un archivo.
 
 ---
 

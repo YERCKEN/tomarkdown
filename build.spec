@@ -6,10 +6,14 @@ Un solo spec para las dos plataformas. PyInstaller no hace cross compile: el
 matriz con los dos runners.
 
   macOS   -> one folder dentro de un `.app` (arranca más rápido y es lo que
-             hace falta para poder firmar bien)
-  Windows -> one file
+             hace falta para poder firmar bien). El MCP exe queda en
+             Contents/MacOS/tomarkdown-mcp, dentro del mismo bundle.
+  Windows -> onedir: carpeta dist/ToMarkdown/ con ToMarkdown.exe y
+             tomarkdown-mcp.exe compartiendo _internal/ (Python, onnxruntime,
+             markitdown). Instalador + portable incluyen los dos .exe.
 
-Uso: uv run pyinstaller build.spec
+Uso:
+    uv run pyinstaller build.spec
 """
 
 import subprocess
@@ -72,6 +76,10 @@ excludes = [
     "youtube_transcript_api",
 ]
 
+# ---------------------------------------------------------------------------
+# Main app analysis
+# ---------------------------------------------------------------------------
+
 analysis = Analysis(  # noqa: F821
     [str(ROOT / "app" / "main.py")],
     pathex=[str(ROOT)],
@@ -88,7 +96,39 @@ analysis = Analysis(  # noqa: F821
 
 pyz = PYZ(analysis.pure)  # noqa: F821
 
+# ---------------------------------------------------------------------------
+# MCP server analysis (#32: convert_file requiere markitdown + magika + onnxruntime)
+# ---------------------------------------------------------------------------
+
+mcp_datas = [(str(_licenses), ".")]
+mcp_datas += collect_data_files("magika")
+
+mcp_analysis = Analysis(  # noqa: F821
+    [str(ROOT / "app" / "mcp_main.py")],
+    pathex=[str(ROOT)],
+    binaries=binaries,
+    datas=mcp_datas,
+    hiddenimports=[*CONVERTER_IMPORTS, "magika", "onnxruntime"],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=excludes + ["pywebview"],
+    noarchive=False,
+    optimize=0,
+)
+
+mcp_pyz = PYZ(mcp_analysis.pure)  # noqa: F821
+
+# ---------------------------------------------------------------------------
+# macOS: .app bundle con ambos ejecutables en Contents/MacOS/
+# ---------------------------------------------------------------------------
+
 if IS_MACOS:
+    MERGE(  # noqa: F821
+        (analysis, APP_NAME, f"{APP_NAME}.app/Contents/MacOS/{APP_NAME}"),
+        (mcp_analysis, "tomarkdown-mcp", f"{APP_NAME}.app/Contents/MacOS/tomarkdown-mcp"),
+    )
+
     exe = EXE(  # noqa: F821
         pyz,
         analysis.scripts,
@@ -107,10 +147,32 @@ if IS_MACOS:
         entitlements_file=None,
     )
 
+    mcp_exe = EXE(  # noqa: F821
+        mcp_pyz,
+        mcp_analysis.scripts,
+        [],
+        exclude_binaries=True,
+        name="tomarkdown-mcp",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        console=True,
+        disable_windowed_traceback=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,
+        entitlements_file=None,
+        icon=ICON_MAC,
+    )
+
     collected = COLLECT(  # noqa: F821
         exe,
         analysis.binaries,
         analysis.datas,
+        mcp_exe,
+        mcp_analysis.binaries,
+        mcp_analysis.datas,
         strip=False,
         upx=False,
         upx_exclude=[],
@@ -135,20 +197,30 @@ if IS_MACOS:
             "NSRequiresAquaSystemAppearance": False,
         },
     )
+
+# ---------------------------------------------------------------------------
+# Windows
+# ---------------------------------------------------------------------------
+
 else:
+    # Windows: onedir — carpeta dist/ToMarkdown/ con los dos .exe compartiendo
+    # _internal/ (Python, onnxruntime, markitdown). Sin código muerto: el mismo
+    # spec produce exactamente lo que se instala y lo que va en el portable.
+    MERGE(  # noqa: F821
+        (analysis, APP_NAME, APP_NAME),
+        (mcp_analysis, "tomarkdown-mcp", "tomarkdown-mcp"),
+    )
+
     exe = EXE(  # noqa: F821
         pyz,
         analysis.scripts,
-        analysis.binaries,
-        analysis.datas,
         [],
+        exclude_binaries=True,
         name=APP_NAME,
         debug=False,
         bootloader_ignore_signals=False,
         strip=False,
         upx=False,
-        upx_exclude=[],
-        runtime_tmpdir=None,
         console=False,
         disable_windowed_traceback=False,
         argv_emulation=False,
@@ -156,4 +228,36 @@ else:
         codesign_identity=None,
         entitlements_file=None,
         icon=ICON_WIN,
+    )
+
+    mcp_exe = EXE(  # noqa: F821
+        mcp_pyz,
+        mcp_analysis.scripts,
+        [],
+        exclude_binaries=True,
+        name="tomarkdown-mcp",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        console=True,
+        disable_windowed_traceback=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,
+        entitlements_file=None,
+        icon=ICON_WIN,
+    )
+
+    collected = COLLECT(  # noqa: F821
+        exe,
+        analysis.binaries,
+        analysis.datas,
+        mcp_exe,
+        mcp_analysis.binaries,
+        mcp_analysis.datas,
+        strip=False,
+        upx=False,
+        upx_exclude=[],
+        name=APP_NAME,
     )

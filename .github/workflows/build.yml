@@ -105,7 +105,18 @@ jobs:
         if: runner.os == 'Windows'
         env:
           SAMPLES_DIR: ${{ runner.temp }}/samples
-        run: ./dist/ToMarkdown.exe --self-check "$env:SAMPLES_DIR"
+        # App de ventana: con una llamada directa PowerShell puede no esperarla y
+        # dar el paso por bueno sin leer su código de salida.
+        timeout-minutes: 3
+        run: |
+          $p = Start-Process ./dist/ToMarkdown/ToMarkdown.exe "--self-check `"$env:SAMPLES_DIR`"" -Wait -PassThru
+          exit $p.ExitCode
+
+      - name: Verificar servidor MCP (Windows)
+        if: runner.os == 'Windows'
+        env:
+          SAMPLES_DIR: ${{ runner.temp }}/samples
+        run: uv run python scripts/mcp_smoke.py dist/ToMarkdown/tomarkdown-mcp.exe "$env:SAMPLES_DIR"
 
       # macOS: un .dmg con alias a /Applications es lo que se espera para
       # instalar; el .app suelto dentro de un zip se descarta. Se arma con
@@ -122,13 +133,17 @@ jobs:
           ln -s /Applications "$staging/Applications"
           hdiutil create -volname "ToMarkdown" -srcfolder "$staging" -ov -format UDZO "$dmg"
 
-      # Windows: el .exe onefile como portable (en zip) y, aparte, un instalador
-      # de Inno Setup (Program Files, menú inicio, desinstalador).
+      # Windows: la carpeta onedir como portable (zip con raíz ToMarkdown/) y,
+      # aparte, un instalador de Inno Setup (Program Files, menú inicio, desinstalador).
+      # La misma carpeta dist/ToMarkdown/ sirve para los dos; no se compila dos veces.
+      # Al extraer el zip el usuario obtiene ToMarkdown/ToMarkdown.exe y
+      # ToMarkdown/tomarkdown-mcp.exe con _internal/ al lado; los .exe necesitan
+      # _internal/ en la misma carpeta para funcionar.
       - name: Comprimir portable (Windows)
         if: runner.os == 'Windows'
         env:
           VERSION: ${{ needs.check.outputs.version }}
-        run: Compress-Archive -Path dist/ToMarkdown.exe -DestinationPath "ToMarkdown-$($env:VERSION)-portable.zip"
+        run: Compress-Archive -Path dist/ToMarkdown -DestinationPath "ToMarkdown-$($env:VERSION)-portable.zip"
 
       - name: Instalador (Windows)
         if: runner.os == 'Windows'
@@ -145,9 +160,21 @@ jobs:
           # todos los assets del release quedan planos.
           Move-Item dist\ToMarkdown-Setup-*.exe .
 
+      # Actualiza desde v0.4.0, reinstala con el servidor MCP abierto, verifica
+      # lo instalado y desinstala.
+      - name: Prueba de instalador (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        shell: pwsh
+        env:
+          SAMPLES_DIR: ${{ runner.temp }}/samples
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = (Get-Item "ToMarkdown-Setup-*.exe").FullName
+          ./packaging/windows/test_installer.ps1 -Installer $setup -Samples "$env:SAMPLES_DIR"
+
       # SHA256 de cada archivo del release. Usa Get-FileHash para que la
-      # verificación no requiera herramientas externas en Windows. Se expande
-      # automáticamente si hay más ejecutables (tanda 2: servidor MCP).
+      # verificación no requiera herramientas externas en Windows.
       - name: Calcular SHA256SUMS (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
