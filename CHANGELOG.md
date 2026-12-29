@@ -9,6 +9,10 @@ líneas pasan a una sección con número y fecha.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-28
+
+Conectar a una IA, con menos formas de equivocarse. Probada en Windows 11.
+
 ### Added
 
 - «Conectar a una IA»: botón **Copiar para otra persona**, con instrucciones que
@@ -236,7 +240,8 @@ Primera versión publicada.
 - El binario de macOS es solo para Apple Silicon.
 - Ni el `.app` ni el `.exe` están firmados con una cuenta de desarrollador.
 
-[Unreleased]: https://github.com/YERCKEN/tomarkdown/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/YERCKEN/tomarkdown/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/YERCKEN/tomarkdown/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/YERCKEN/tomarkdown/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/YERCKEN/tomarkdown/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/YERCKEN/tomarkdown/compare/v0.3.0...v0.4.0
