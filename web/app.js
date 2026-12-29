@@ -27,8 +27,12 @@ const state = {
   supported: [],
   /** true mientras «Guardar todo» tiene el diálogo abierto o está escribiendo */
   savingAll: false,
-  /** true mientras la pantalla «Qué hace ToMarkdown» está abierta */
-  aboutOpen: false,
+  /** pantalla modal abierta («Qué hace» o «Conectar a una IA»), o null */
+  dialog: null,
+  /** textos para conectar el servidor MCP, los arma Python */
+  mcpSetup: null,
+  /** por qué no sirve la última carpeta elegida, o cadena vacía */
+  mcpFolderError: '',
   /** true mientras el portapapeles tiene archivos pegables (sondeo periódico) */
   clipboardHasFiles: false,
   /** ids de archivo (zips) con el árbol de contenido desplegado */
@@ -52,13 +56,21 @@ const el = {
   saveAll: document.getElementById('btn-save-all'),
   convert: document.getElementById('btn-convert'),
   about: document.getElementById('about'),
-  aboutCard: document.querySelector('#about .about-card'),
   aboutBtn: document.getElementById('btn-about'),
   aboutClose: document.getElementById('btn-about-close'),
   aboutFormats: document.getElementById('about-formats'),
   aboutVersion: document.getElementById('about-version'),
   aboutPasteShortcut: document.getElementById('about-paste-shortcut'),
   linkAbout: document.getElementById('link-about'),
+  connect: document.getElementById('connect'),
+  connectBtn: document.getElementById('btn-connect'),
+  connectClose: document.getElementById('btn-connect-close'),
+  connectMissing: document.getElementById('connect-missing'),
+  connectFolderBtn: document.getElementById('btn-connect-folder'),
+  connectFolder: document.getElementById('connect-folder'),
+  connectPrompt: document.getElementById('connect-prompt'),
+  connectCommand: document.getElementById('connect-command'),
+  connectConfig: document.getElementById('connect-config'),
   clipboardHint: document.getElementById('clipboard-hint'),
   iconTooltip: document.getElementById('icon-tooltip'),
 };
@@ -693,7 +705,7 @@ el.clipboardHint.textContent = `${PASTE_SHORTCUT} para pegar`;
    modelo de hilo a la app. Se detiene mientras la pantalla de ayuda tapa la
    ventana, para no pedir nada de más. */
 setInterval(async () => {
-  if (state.aboutOpen) return;
+  if (state.dialog) return;
   try {
     setClipboardHasFiles(await window.pywebview.api.clipboard_has_files());
   } catch {
@@ -764,31 +776,42 @@ document.addEventListener('focusout', (event) => {
 // un botón que ya no está: más simple ocultarlo siempre que se hace clic.
 document.addEventListener('click', hideIconTooltip);
 
-// ------------------------------------------------------ pantalla «qué hace»
+// ------------------------------------------ pantallas «qué hace» y «conectar»
 
-function openAbout() {
-  if (state.aboutOpen) return;
-  state.aboutOpen = true;
-  el.about.hidden = false;
+function openDialog(dialog, opener) {
+  if (state.dialog) return;
+  state.dialog = dialog;
+  dialogOpener = opener;
+  dialog.hidden = false;
   // Foco a la tarjeta: es scrolleable, así el teclado puede recorrer el texto.
-  el.aboutCard.focus();
+  dialog.querySelector('.about-card').focus();
 }
 
-function closeAbout() {
-  if (!state.aboutOpen) return;
-  state.aboutOpen = false;
-  el.about.hidden = true;
-  // El foco vuelve a lo que abrió la pantalla, no se pierde en el body.
-  el.aboutBtn.focus();
+/** Botón al que vuelve el foco al cerrar, para que no se pierda en el body. */
+let dialogOpener = null;
+
+function closeDialog() {
+  if (!state.dialog) return;
+  state.dialog.hidden = true;
+  state.dialog = null;
+  dialogOpener.focus();
+}
+
+function openAbout() {
+  openDialog(el.about, el.aboutBtn);
 }
 
 /**
  * Cicla el foco dentro del overlay con Tab / Shift+Tab: sin esto el foco se
  * escapa a la ventana de atrás, que está tapada.
  */
-function trapAboutFocus(event) {
+function trapDialogFocus(event) {
   if (event.key !== 'Tab') return;
-  const nodes = el.about.querySelectorAll('[tabindex="0"], button, a[href]');
+  const dialog = state.dialog;
+  // Lo que está dentro de un <details> cerrado no se puede enfocar.
+  const nodes = [...dialog.querySelectorAll('[tabindex="0"], button, summary')].filter((node) =>
+    node.checkVisibility(),
+  );
   if (nodes.length === 0) return;
 
   const first = nodes[0];
@@ -796,7 +819,7 @@ function trapAboutFocus(event) {
   const active = document.activeElement;
 
   // Si el foco se escapó de la tarjeta (p. ej. un click en el texto), se vuelve.
-  if (!el.about.contains(active)) {
+  if (!dialog.contains(active)) {
     event.preventDefault();
     first.focus();
   } else if (event.shiftKey && active === first) {
@@ -806,6 +829,58 @@ function trapAboutFocus(event) {
     event.preventDefault();
     first.focus();
   }
+}
+
+/** Los textos los arma Python (`app/mcp_setup.py`): acá solo se muestran. */
+function renderConnect() {
+  const setup = state.mcpSetup;
+  el.connectMissing.hidden = setup.included;
+  el.connectFolder.textContent = state.mcpFolderError || setup.folder || 'ninguna elegida';
+  el.connectFolder.classList.toggle('text-danger', Boolean(state.mcpFolderError));
+  el.connectPrompt.textContent = setup.prompt;
+  el.connectCommand.textContent = setup.command;
+  el.connectConfig.textContent = setup.config;
+}
+
+async function openConnect() {
+  if (!state.mcpSetup) state.mcpSetup = await window.pywebview.api.get_mcp_setup();
+  renderConnect();
+  openDialog(el.connect, el.connectBtn);
+}
+
+async function pickConnectFolder() {
+  el.connectFolderBtn.disabled = true;
+  try {
+    const setup = await window.pywebview.api.pick_mcp_folder();
+    if (!setup) return;
+    state.mcpFolderError = setup.error || '';
+    if (!setup.error) state.mcpSetup = setup;
+    renderConnect();
+  } finally {
+    el.connectFolderBtn.disabled = false;
+  }
+}
+
+const COPIED_MS = 2000;
+
+/** Copia el texto del bloque que nombra `data-copy` y lo confirma en el botón. */
+async function copyBlock(button) {
+  const label = button.querySelector('span');
+  const original = label.dataset.label || label.textContent;
+  label.dataset.label = original;
+  const source = document.getElementById(button.dataset.copy);
+  try {
+    await navigator.clipboard.writeText(source.textContent);
+    label.textContent = 'Copiado';
+  } catch {
+    // Sin permiso de portapapeles: se deja seleccionado para copiarlo a mano.
+    window.getSelection().selectAllChildren(source);
+    label.textContent = `Pulsa ${IS_MAC ? '⌘C' : 'Ctrl+C'}`;
+  }
+  clearTimeout(button.copyTimer);
+  button.copyTimer = setTimeout(() => {
+    label.textContent = original;
+  }, COPIED_MS);
 }
 
 // --------------------------------------------------------------------- enlace
@@ -818,16 +893,25 @@ el.clear.addEventListener('click', clearQueue);
 
 el.aboutBtn.addEventListener('click', openAbout);
 el.linkAbout.addEventListener('click', openAbout);
-el.aboutClose.addEventListener('click', closeAbout);
-el.about.addEventListener('click', (event) => {
-  // Click en el fondo (no dentro de la tarjeta) cierra.
-  if (event.target === el.about) closeAbout();
+el.connectBtn.addEventListener('click', openConnect);
+el.connectFolderBtn.addEventListener('click', pickConnectFolder);
+el.connect.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-copy]');
+  if (button) copyBlock(button);
 });
+el.aboutClose.addEventListener('click', closeDialog);
+el.connectClose.addEventListener('click', closeDialog);
+for (const dialog of [el.about, el.connect]) {
+  dialog.addEventListener('click', (event) => {
+    // Click en el fondo (no dentro de la tarjeta) cierra.
+    if (event.target === dialog) closeDialog();
+  });
+}
 
 document.addEventListener('keydown', (event) => {
-  if (state.aboutOpen) {
-    if (event.key === 'Escape') closeAbout();
-    else trapAboutFocus(event);
+  if (state.dialog) {
+    if (event.key === 'Escape') closeDialog();
+    else trapDialogFocus(event);
     return;
   }
 

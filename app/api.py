@@ -22,7 +22,7 @@ from pathlib import Path
 
 import webview
 
-from app import clipboard, settings
+from app import clipboard, mcp_setup, settings
 from app.config import (
     APP_NAME,
     SUPPORTED_EXTENSIONS,
@@ -218,6 +218,28 @@ class Api:
     def get_app_info(self) -> dict:
         """Nombre y versión de la app, para la pantalla «Qué hace ToMarkdown»."""
         return {"name": APP_NAME, "version": __version__}
+
+    def get_mcp_setup(self) -> dict:
+        """Textos de la pantalla «Conectar a una IA», sin carpeta elegida."""
+        return mcp_setup.build_setup(mcp_setup.bundled_server(), None)
+
+    def pick_mcp_folder(self) -> dict | None:
+        """Pide la carpeta que leerá la IA y devuelve los textos con ella.
+
+        :returns: Lo mismo que `get_mcp_setup`, `{"error": str}` si la carpeta no
+            sirve, o `None` si el usuario canceló.
+        """
+        window = self._window
+        if window is None:
+            return None
+
+        folder = _first_path(window.create_file_dialog(webview.FileDialog.FOLDER))
+        if folder is None:
+            return None
+        problem = mcp_setup.folder_problem(folder)
+        if problem:
+            return {"error": problem}
+        return mcp_setup.build_setup(mcp_setup.bundled_server(), folder)
 
     def get_supported_extensions(self) -> list[str]:
         """Lista viva de extensiones soportadas, para el filtro visual del front."""

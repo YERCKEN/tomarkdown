@@ -42,6 +42,15 @@
 
         <div class="flex items-center gap-2">
           <button
+            id="btn-connect"
+            type="button"
+            class="btn btn-quiet"
+            data-icon="plug"
+            aria-haspopup="dialog"
+          >
+            Conectar a una IA
+          </button>
+          <button
             id="btn-about"
             type="button"
             class="btn btn-icon btn-quiet"
@@ -286,6 +295,146 @@
             <span class="about-by-mark" aria-label="YERCKEN" role="img"></span>
           </span>
         </div>
+      </div>
+    </div>
+
+    <!-- Pantalla «Conectar a una IA» ---------------------------------------->
+    <div
+      id="connect"
+      class="about-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="connect-title"
+      hidden
+    >
+      <div class="about-card about-card--wide flex flex-col gap-5 p-6" tabindex="0">
+        <div class="flex items-center justify-between gap-4">
+          <h2
+            id="connect-title"
+            class="font-display text-[17px] font-bold tracking-tight text-ink"
+          >
+            Conectar a una IA
+          </h2>
+          <button
+            id="btn-connect-close"
+            type="button"
+            class="btn btn-icon btn-quiet shrink-0"
+            data-icon="x"
+            aria-label="Cerrar"
+          ></button>
+        </div>
+
+        <p class="text-[13px] leading-relaxed text-ink-muted">
+          Deja que Claude u otra IA lea tus PDF, Word o Excel sin que abras la app. Copia las
+          instrucciones de abajo y pégaselas a un agente:
+          <strong class="font-medium text-ink">él hace la instalación por ti</strong>.
+        </p>
+
+        <p
+          id="connect-missing"
+          class="rounded-card border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-ink-muted"
+          hidden
+        >
+          Esta copia de la app no trae el servidor. Viene con la versión de Windows; si usas el
+          portable, no saques el .exe de su carpeta.
+        </p>
+
+        <section class="flex flex-col gap-2">
+          <h3 class="font-display text-[12px] font-medium tracking-wide text-ink-dim uppercase">1. Elige qué puede leer</h3>
+          <p class="text-[13px] leading-relaxed text-ink-muted">
+            La IA solo verá los archivos de esta carpeta. Si no eliges ninguna, el agente te la
+            preguntará; así también puedes compartir las instrucciones con otra persona.
+          </p>
+          <div class="flex items-center gap-3">
+            <button
+              id="btn-connect-folder"
+              type="button"
+              class="btn btn-ghost btn-sm"
+              data-icon="folderOpen"
+              data-icon-size="size-3.5 shrink-0"
+            >
+              elegir carpeta
+            </button>
+            <span
+              id="connect-folder"
+              class="min-w-0 font-mono text-[11px] break-all text-ink-dim"
+              role="status"
+            ></span>
+          </div>
+        </section>
+
+        <section class="flex flex-col gap-2">
+          <h3 class="font-display text-[12px] font-medium tracking-wide text-ink-dim uppercase">2. Pega esto en tu agente</h3>
+          <p class="text-[13px] leading-relaxed text-ink-muted">
+            Sirve cualquiera que pueda usar la terminal de tu equipo, como
+            <span class="text-ink">Claude Code</span>.
+          </p>
+          <button
+            id="btn-connect-copy"
+            type="button"
+            class="btn btn-primary self-start"
+            data-icon="clipboard"
+            data-copy="connect-prompt"
+          >
+            <span>Copiar instrucciones</span>
+          </button>
+          <pre id="connect-prompt" class="code-block code-block--tall" tabindex="0"></pre>
+        </section>
+
+        <section class="flex flex-col gap-2">
+          <h3 class="font-display text-[12px] font-medium tracking-wide text-ink-dim uppercase">3. Pruébalo</h3>
+          <p class="text-[13px] leading-relaxed text-ink-muted">
+            Pon un archivo en la carpeta, abre una sesión nueva y pide:
+            <span class="text-ink">«Usa ToMarkdown para leer ese archivo y resúmelo»</span>.
+          </p>
+        </section>
+
+        <details class="connect-manual">
+          <summary class="link-quiet">Prefiero hacerlo a mano</summary>
+          <div class="mt-3 flex flex-col gap-4">
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-3">
+                <h4 class="text-[13px] font-medium text-ink">Claude Code: ejecuta en la terminal</h4>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  data-icon="clipboard"
+                  data-icon-size="size-3.5 shrink-0"
+                  data-copy="connect-command"
+                >
+                  <span>Copiar</span>
+                </button>
+              </div>
+              <pre id="connect-command" class="code-block"></pre>
+            </div>
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-3">
+                <h4 class="text-[13px] font-medium text-ink">Claude Desktop: Configuración → Desarrollador → Editar configuración</h4>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  data-icon="clipboard"
+                  data-icon-size="size-3.5 shrink-0"
+                  data-copy="connect-config"
+                >
+                  <span>Copiar</span>
+                </button>
+              </div>
+              <pre id="connect-config" class="code-block"></pre>
+            </div>
+            <p class="text-[12.5px] leading-relaxed text-ink-muted">
+              Si el archivo de Claude Desktop ya tiene contenido, agrega solo el bloque
+              <code class="font-mono text-[12px]">"tomarkdown"</code> dentro de
+              <code class="font-mono text-[12px]">"mcpServers"</code>. Después, cierra Claude del
+              todo y vuelve a abrirlo.
+            </p>
+          </div>
+        </details>
+
+        <p class="border-t border-line-soft pt-4 text-[12px] leading-relaxed text-ink-dim">
+          La conversión se hace en tu equipo, pero el texto le llega a la IA que lo pide. Pon en esa
+          carpeta solo lo que quieras compartir.
+        </p>
       </div>
     </div>
 

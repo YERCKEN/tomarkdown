@@ -9,6 +9,12 @@ líneas pasan a una sección con número y fecha.
 
 ## [Unreleased]
 
+### Added
+
+- Pantalla **«Conectar a una IA»**: eliges la carpeta y copias unas instrucciones
+  para que un agente, como Claude Code, conecte el servidor MCP por ti. También
+  trae el comando y la configuración para hacerlo a mano.
+
 ## [0.5.0] - 2026-12-28
 
 ToMarkdown se conecta a Claude y a otras IA. Probada en Windows 11.
